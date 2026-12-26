@@ -180,8 +180,10 @@ static void LoadRenderer() {
         Precompile();
         if (!g_cfg.asyncPipelines) AppendDxvkOption(L"dxvk.enableAsyncPipelines = False");
         if (g_cfg.lowLatency) AppendDxvkOption(L"d3d9.maxFrameLatency = 1");
-        // DXVK forbids this by itself, and then G-Sync set for full screen only does not work.
-        AppendDxvkOption(g_cfg.exclusiveFullscreen ? L"dxvk.allowFse = True" : L"dxvk.allowFse = False");
+        // DXVK forbids this by itself, and then G-Sync set for full screen only does not work. With
+        // the borderless window it has to stay forbidden: the driver would take a window that
+        // covers the monitor for exclusive full screen, with its slow Alt+Tab.
+        AppendDxvkOption(g_cfg.exclusiveFullscreen && !g_cfg.borderlessWindow ? L"dxvk.allowFse = True" : L"dxvk.allowFse = False");
         HMODULE m = GetModuleHandleW(local.c_str());
         if (m && g_cfg.evenFrames) LimiterRenderer(m);
         LogLine("DXVK: %s", !m ? "o jogo carregou outro d3d9.dll" : GetProcAddress(m, "ArkhamSmoothReserve") ? "o que vem com esta DLL" : "outra versao, sem montagem em segundo plano");
@@ -569,7 +571,7 @@ static void Start(HMODULE self) {
     // In a folder that only the administrator can change, the log goes to the state folder.
     std::wstring logDir = StateDir(g_dir) == g_dir + kHelperDir ? g_dir : StateDir(g_dir);
     StatsInit(logDir + L"ArkhamSmooth.log", GetCurrentThreadId(), g_cfg.log);
-    LogLine("ArkhamSmooth para Arkham Asylum 0.3.4 FpsCap=%u VrrMargin=%u LowLatency=%d VSync=%d SubtitleScale=%u LoadSliceUs=%u FastEvents=%d GcThreads=%u Prefetch=%d MemoryCache=%dMB", g_cfg.fpsCap, g_cfg.vrrMargin, g_cfg.lowLatency, g_cfg.vsync, g_cfg.subtitleScale, g_cfg.loadSliceUs, g_cfg.fastEvents, g_cfg.gcThreads, g_cfg.prefetch, g_cfg.memoryCache ? g_cfg.memoryCacheMB : 0);
+    LogLine("ArkhamSmooth para Arkham Asylum 0.3.5 FpsCap=%u VrrMargin=%u LowLatency=%d VSync=%d SubtitleScale=%u LoadSliceUs=%u FastEvents=%d GcThreads=%u Prefetch=%d MemoryCache=%dMB", g_cfg.fpsCap, g_cfg.vrrMargin, g_cfg.lowLatency, g_cfg.vsync, g_cfg.subtitleScale, g_cfg.loadSliceUs, g_cfg.fastEvents, g_cfg.gcThreads, g_cfg.prefetch, g_cfg.memoryCache ? g_cfg.memoryCacheMB : 0);
 
     if (OnWine()) LogLine("sistema: Wine ou Proton");
 

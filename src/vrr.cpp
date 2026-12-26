@@ -11,6 +11,34 @@ typedef int (__cdecl* InitializeFn)();
 typedef int (__cdecl* DisplayIdFn)(const char* name, DWORD* id);
 typedef int (__cdecl* VrrInfoFn)(DWORD display, VrrInfo* info);
 
+// The choice in the NVIDIA Control Panel: off, full screen only, or windows too.
+typedef int (__cdecl* SessionFn)(void** session);
+typedef int (__cdecl* CloseFn)(void* session);
+typedef int (__cdecl* BaseProfileFn)(void* session, void** profile);
+typedef int (__cdecl* GetSettingFn)(void* session, void* profile, DWORD id, void* setting);
+#pragma pack(push, 4)
+struct Setting {
+    DWORD version; WCHAR name[2048]; DWORD id, type, location, isPredefined, hasPredefined;
+    union { DWORD value; BYTE room[4100]; } predefined, current;
+};
+#pragma pack(pop)
+static_assert(sizeof(Setting) == 0x3020, "size of NVDRS_SETTING_V1");
+
+void LogPanel(QueryFn query) {
+    auto create = (SessionFn)query(0x0694D52E); auto load = (CloseFn)query(0x375DBD6B); auto close = (CloseFn)query(0xDAD9CFF8);
+    auto base = (BaseProfileFn)query(0xDA8466A0); auto get = (GetSettingFn)query(0x73BF8338);
+    if (!create || !load || !close || !base || !get) return;
+    void *session = nullptr, *profile = nullptr;
+    if (create(&session)) return;
+    static Setting s; s.version = sizeof(Setting) | 1 << 16;
+    int result = load(session);
+    if (!result) result = base(session, &profile);
+    if (!result) result = get(session, profile, 0x1194F158, &s);      // VRR_MODE
+    if (result) LogLine("G-Sync no Painel NVIDIA: valor padrao ou nao lido (%d)", result);
+    else LogLine("G-Sync no Painel NVIDIA: %s", s.current.value == 2 ? "janela e tela cheia" : s.current.value == 1 ? "SO tela cheia, falta marcar a janela" : "desligado");
+    close(session);
+}
+
 bool g_tried;
 DisplayIdFn g_displayId;
 VrrInfoFn g_vrrInfo;
@@ -31,6 +59,7 @@ void VrrCheck(HWND window) {
         if (initialize && !initialize()) {
             g_displayId = (DisplayIdFn)query(0xAE457190);
             g_vrrInfo = (VrrInfoFn)query(0xDF8FDA57);
+            LogPanel(query);
         }
     }
     if (!g_displayId || !g_vrrInfo) return;

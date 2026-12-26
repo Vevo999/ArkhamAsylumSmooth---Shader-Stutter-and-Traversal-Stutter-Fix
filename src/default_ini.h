@@ -35,9 +35,9 @@ FpsCap=200
 ;     that G-Sync or FreeSync stays in range. Follows a change of monitor by itself. 0 = ignores it
 VrrMargin=5
 ; PT: Deixa o driver usar a tela cheia exclusiva com o DXVK, que o G-Sync e o FreeSync podem exigir.
-;     0 = desligado, se a tela ficar preta ou o Alt+Tab der problema
+;     0 = desligado, se a tela ficar preta. So vale com BorderlessWindow=0
 ; EN: Lets the driver use exclusive full screen with DXVK, which G-Sync and FreeSync may need.
-;     0 = off, if the screen turns black or Alt+Tab gives trouble
+;     0 = off, if the screen turns black. Only counts with BorderlessWindow=0
 ExclusiveFullscreen=1
 ; PT: Tela cheia em janela: com o jogo em tela cheia no launcher, a imagem fica numa janela sem
 ;     bordas que cobre o monitor, e o Alt+Tab e imediato. Vale quando a resolucao do jogo e a do

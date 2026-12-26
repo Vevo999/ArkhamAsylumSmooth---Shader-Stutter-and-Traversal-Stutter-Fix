@@ -10,11 +10,11 @@ Uma DLL que reduz os engasgos do Batman: Arkham Asylum GOTY no PC, com tela chei
 
 ### [⬇ Windows: ArkhamAsylumSmooth-Windows.zip](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/raw/main/download/ArkhamAsylumSmooth-Windows.zip)
 
-Versão 0.3.4, 4 MB. Para atualizar, extraia por cima da versão antiga, inclusive o `ArkhamSmooth.ini`.
+Versão 0.3.5, 4 MB. Para atualizar, extraia por cima da versão antiga, inclusive o `ArkhamSmooth.ini`.
 
 ### [⬇ Linux e Steam Deck: ArkhamAsylumSmooth-Linux.zip](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/raw/main/download/ArkhamAsylumSmooth-Linux.zip)
 
-Versão 0.3.4, 4 MB. **Ainda não testada com o jogo real no Linux**: veja [Linux e Steam Deck](#linux-e-steam-deck).
+Versão 0.3.5, 4 MB. **Ainda não testada com o jogo real no Linux**: veja [Linux e Steam Deck](#linux-e-steam-deck).
 
 > [!WARNING]
 > **Não use nenhum outro limitador de fps.** Desligue os limites do RivaTuner (RTSS), do Special K, do painel da NVIDIA ou da AMD e de qualquer outro programa. O ArkhamSmooth tem o próprio limitador, e dois juntos se atrapalham.
@@ -33,7 +33,7 @@ Versão 0.3.4, 4 MB. **Ainda não testada com o jogo real no Linux**: veja [Linu
 A preparação dos shaders precisa de um driver de vídeo [compatível com o DXVK](https://github.com/doitsujin/dxvk/wiki/Driver-support). Sem ele, o ArkhamSmooth usa o DirectX do Windows e segue sem essa parte.
 
 > [!NOTE]
-> **A versão 0.3.4 ainda não rodou no jogo real.** A mudança em relação à 0.3.3 é a tela cheia em janela, que passou em simulador. As versões 0.1.0 a 0.3.3 só rodaram no jogo real em um PC: Windows, versão da Steam, Ryzen 7 9800X3D e RTX 5090. Outros PCs só foram testados em simulador, com um pequeno programa no lugar do jogo. Conte como foi em [Issues](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/issues).
+> **A versão 0.3.5 ainda não rodou no jogo real.** Ela corrige a tela cheia em janela da 0.3.4, que o driver de vídeo ainda tratava como tela cheia exclusiva, e passou em simulador. As versões 0.1.0 a 0.3.4 só rodaram no jogo real em um PC: Windows, versão da Steam, Ryzen 7 9800X3D e RTX 5090. Outros PCs só foram testados em simulador, com um pequeno programa no lugar do jogo. Conte como foi em [Issues](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/issues).
 
 ## Tela cheia em janela e G-Sync
 
@@ -42,7 +42,7 @@ O jogo ocupa a tela toda em uma janela sem bordas, e assim o Alt+Tab não troca 
 1. No launcher, deixe a **tela cheia ligada** e escolha **a resolução do seu monitor**. Com qualquer outra resolução, o jogo usa a tela cheia comum.
 2. Com placa NVIDIA e monitor G-Sync, abra o **Painel de Controle da NVIDIA > Configurar G-SYNC** e marque a opção de ativar **para o modo de janela e de tela cheia**. Sem ela, o G-Sync pode não funcionar em janela.
 
-O `ArkhamSmooth.log` diz se o G-Sync está ativo durante o jogo, nas linhas que começam com `G-Sync:`. Para voltar à tela cheia comum, use `BorderlessWindow=0` no `ArkhamSmooth.ini`.
+O `ArkhamSmooth.log` diz se o G-Sync está ativo durante o jogo e qual opção está marcada no painel, nas linhas que começam com `G-Sync`. Para voltar à tela cheia comum, use `BorderlessWindow=0` no `ArkhamSmooth.ini`.
 
 ## Linux e Steam Deck
 
@@ -106,7 +106,7 @@ Mude estas opções em `ArkhamSmooth.ini`:
 - **Fps baixo em lugares abertos:** `DrawDistance=100` e `LodDistance=100`
 - **Áreas aparecem atrasadas:** `LoadSliceUs=0`
 - **Legendas grandes ou pequenas demais:** `SubtitleScale=80` ou `130`, e 0 para as do jogo
-- **Tela preta ou defeito no Alt+Tab:** `ExclusiveFullscreen=0`, depois `BorderlessWindow=0`
+- **Defeito na tela cheia em janela:** `BorderlessWindow=0`. Se a tela ficar preta depois disso, também `ExclusiveFullscreen=0`
 - **O jogo não abre:** `Renderer=windows`
 - **O jogo fecha sozinho:** tente `UnloadSliceUs=0`, depois `ClothAhead=0`, `GcThreads=0`, `ClothCache=0` e `FastEvents=0`
 

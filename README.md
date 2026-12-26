@@ -10,11 +10,11 @@ A DLL that reduces stutter in Batman: Arkham Asylum GOTY on PC, with borderless 
 
 ### [⬇ Windows: ArkhamAsylumSmooth-Windows.zip](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/raw/main/download/ArkhamAsylumSmooth-Windows.zip)
 
-Version 0.3.4, 4 MB. To update, extract it over the old version, `ArkhamSmooth.ini` included.
+Version 0.3.5, 4 MB. To update, extract it over the old version, `ArkhamSmooth.ini` included.
 
 ### [⬇ Linux and Steam Deck: ArkhamAsylumSmooth-Linux.zip](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/raw/main/download/ArkhamAsylumSmooth-Linux.zip)
 
-Version 0.3.4, 4 MB. **Not yet tested with the real game on Linux**: see [Linux and Steam Deck](#linux-and-steam-deck).
+Version 0.3.5, 4 MB. **Not yet tested with the real game on Linux**: see [Linux and Steam Deck](#linux-and-steam-deck).
 
 > [!WARNING]
 > **Do not use any other fps limiter.** Turn off limits in RivaTuner (RTSS), Special K, the NVIDIA or AMD panel and any other tool. ArkhamSmooth has its own limiter, and two limiters get in each other's way.
@@ -33,7 +33,7 @@ Version 0.3.4, 4 MB. **Not yet tested with the real game on Linux**: see [Linux 
 The shader preparation needs a video driver that [DXVK supports](https://github.com/doitsujin/dxvk/wiki/Driver-support). Without one, ArkhamSmooth uses the DirectX of Windows and goes on without that part.
 
 > [!NOTE]
-> **Version 0.3.4 has not run in the real game yet.** Its change from 0.3.3 is the borderless full screen, which passed in a simulator. Versions 0.1.0 to 0.3.3 have run in the real game on one PC only: Windows, the Steam version, a Ryzen 7 9800X3D and an RTX 5090. Other PCs have only been tested in a simulator, with a small program in place of the game. Reports are welcome in [Issues](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/issues).
+> **Version 0.3.5 has not run in the real game yet.** It fixes the borderless full screen of 0.3.4, which the video driver still took for exclusive full screen, and it passed in a simulator. Versions 0.1.0 to 0.3.4 have run in the real game on one PC only: Windows, the Steam version, a Ryzen 7 9800X3D and an RTX 5090. Other PCs have only been tested in a simulator, with a small program in place of the game. Reports are welcome in [Issues](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/issues).
 
 ## Borderless full screen and G-Sync
 
@@ -42,7 +42,7 @@ The game fills the screen in a window without borders, so Alt+Tab does not chang
 1. In the launcher, keep **full screen on** and choose **your monitor's resolution**. At any other resolution, the game uses normal full screen.
 2. With an NVIDIA card and a G-Sync monitor, open the **NVIDIA Control Panel > Set up G-SYNC** and choose **Enable for windowed and full screen mode**. Without it, G-Sync may not work in borderless.
 
-`ArkhamSmooth.log` says if G-Sync is active during the game, on lines that start with `G-Sync:`. To go back to normal full screen, set `BorderlessWindow=0` in `ArkhamSmooth.ini`.
+`ArkhamSmooth.log` says if G-Sync is active during the game and which option is chosen in the panel, on lines that start with `G-Sync`. To go back to normal full screen, set `BorderlessWindow=0` in `ArkhamSmooth.ini`.
 
 ## Linux and Steam Deck
 
@@ -106,7 +106,7 @@ Change these in `ArkhamSmooth.ini`:
 - **Low fps in open areas:** `DrawDistance=100` and `LodDistance=100`
 - **Areas appear late:** `LoadSliceUs=0`
 - **Subtitles too large or too small:** `SubtitleScale=80` or `130`, and 0 for the game's own
-- **Black screen or trouble with Alt+Tab:** `ExclusiveFullscreen=0`, then `BorderlessWindow=0`
+- **Trouble with the borderless window:** `BorderlessWindow=0`. If the screen then turns black, `ExclusiveFullscreen=0` too
 - **The game does not open:** `Renderer=windows`
 - **The game crashes:** try `UnloadSliceUs=0`, then `ClothAhead=0`, `GcThreads=0`, `ClothCache=0` and `FastEvents=0`
 

@@ -1,4 +1,4 @@
-ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.4
+ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.5
 ==========================================================
 (English below)
 
@@ -24,8 +24,13 @@ A DLL olha o PC e se ajusta sozinha:
 - Outra versao do executavel (GOG, Epic): os pontos do codigo sao procurados. O que nao for
   encontrado fica desligado, sem impedir o jogo de abrir.
 Linux e Steam Deck: opcao de inicializacao WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-As versoes 0.1.0 a 0.3.3 foram jogadas em um PC. A 0.3.4 so foi testada fora do jogo completo. Veja
+As versoes 0.1.0 a 0.3.4 foram jogadas em um PC. A 0.3.5 so foi testada fora do jogo completo. Veja
 ArkhamSmooth.log se algo falhar.
+
+NOVO NA 0.3.5
+- Corrigida a tela cheia em janela: com o DXVK, o driver ainda tratava a janela como tela cheia
+  exclusiva, e o Alt+Tab continuava lento.
+- Em placas NVIDIA, o ArkhamSmooth.log diz qual opcao de G-Sync esta marcada no painel.
 
 NOVO NA 0.3.4
 - Tela cheia em janela: a imagem fica numa janela sem bordas que cobre o monitor, e o Alt+Tab nao
@@ -75,7 +80,6 @@ SE ALGO DER ERRADO (no ArkhamSmooth.ini)
 - Um objeto errado visto de longe:  DrawDistance=100, depois LodDistance=100
 - Legenda grande ou pequena demais: SubtitleScale=80 ou 130 (0 = original)
 - Imagem cortada sem G-Sync:        VSync=1
-- Tela preta ou Alt+Tab com defeito: ExclusiveFullscreen=0
 - Voltar para a tela cheia comum:   BorderlessWindow=0
 - O jogo nao abre com o DXVK:       Renderer=windows
 - O jogo fecha sozinho: tente       UnloadSliceUs=0, depois ClothAhead=0, depois GcThreads=0,
@@ -112,8 +116,13 @@ The DLL looks at the PC and adapts:
 - Another version of the exe (GOG, Epic): the places in the code are searched for. What is not
   found stays off, and the game still opens.
 Linux and Steam Deck: launch option WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-Versions 0.1.0 to 0.3.3 were played on one PC. 0.3.4 was only tested outside the complete game. See
+Versions 0.1.0 to 0.3.4 were played on one PC. 0.3.5 was only tested outside the complete game. See
 ArkhamSmooth.log if something fails.
+
+NEW IN 0.3.5
+- Fixed the borderless full screen: with DXVK, the driver still took the window for exclusive full
+  screen, and Alt+Tab stayed slow.
+- With NVIDIA cards, ArkhamSmooth.log says which G-Sync option is chosen in the control panel.
 
 NEW IN 0.3.4
 - Borderless full screen: the picture is in a window without borders that covers the monitor, and
@@ -163,7 +172,6 @@ IF SOMETHING GOES WRONG (in ArkhamSmooth.ini)
 - A wrong object seen from afar:      DrawDistance=100, then LodDistance=100
 - Subtitles too large or too small:   SubtitleScale=80 or 130 (0 = original)
 - Torn picture without G-Sync:        VSync=1
-- Black screen or broken Alt+Tab:     ExclusiveFullscreen=0
 - Back to normal full screen:         BorderlessWindow=0
 - The game does not open with DXVK:   Renderer=windows
 - The game closes by itself: try      UnloadSliceUs=0, then ClothAhead=0, then GcThreads=0,
