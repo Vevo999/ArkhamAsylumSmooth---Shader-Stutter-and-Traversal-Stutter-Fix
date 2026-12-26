@@ -1,4 +1,4 @@
-ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.5
+ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.6
 ==========================================================
 (English below)
 
@@ -24,8 +24,16 @@ A DLL olha o PC e se ajusta sozinha:
 - Outra versao do executavel (GOG, Epic): os pontos do codigo sao procurados. O que nao for
   encontrado fica desligado, sem impedir o jogo de abrir.
 Linux e Steam Deck: opcao de inicializacao WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-Todas as versoes, inclusive a 0.3.5, foram jogadas em um unico PC, com Windows. Veja
+As versoes ate a 0.3.5 foram jogadas em um unico PC, com Windows. A 0.3.6 so foi
+testada em simulador, com um programa no lugar do jogo. Veja
 ArkhamSmooth.log se algo falhar.
+
+NOVO NA 0.3.6
+- Telas de carregamento com video: o jogo passava mais da metade do tempo parado, esperando o
+  limite de fps. Agora ele usa esse tempo para carregar.
+- O limite de fps do proprio jogo fica desligado de vez quando o do ArkhamSmooth esta ligado.
+- O ArkhamSmooth.log nao conta mais o video do carregamento, de 30 imagens por segundo, como
+  engasgo.
 
 NOVO NA 0.3.5
 - Corrigida a tela cheia em janela: com o DXVK, o driver ainda tratava a janela como tela cheia
@@ -116,8 +124,15 @@ The DLL looks at the PC and adapts:
 - Another version of the exe (GOG, Epic): the places in the code are searched for. What is not
   found stays off, and the game still opens.
 Linux and Steam Deck: launch option WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-All versions, 0.3.5 included, were played on a single PC, with Windows. See
+Versions up to 0.3.5 were played on a single PC, with Windows. 0.3.6 was only tested in
+a simulator, with a small program in place of the game. See
 ArkhamSmooth.log if something fails.
+
+NEW IN 0.3.6
+- Loading screens with a video: the game spent more than half of the time idle, waiting for the
+  fps limit. Now it uses that time to load.
+- The fps limit of the game itself is always off while the one of ArkhamSmooth is on.
+- ArkhamSmooth.log no longer counts the loading video, at 30 pictures per second, as hitches.
 
 NEW IN 0.3.5
 - Fixed the borderless full screen: with DXVK, the driver still took the window for exclusive full

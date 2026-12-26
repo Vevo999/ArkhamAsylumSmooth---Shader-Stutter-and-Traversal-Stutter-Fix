@@ -1,6 +1,7 @@
 #include "limiter.h"
 #include "config.h"
 #include "framelag.h"
+#include "gamecode.h"
 #include "stats.h"
 #include <algorithm>
 #include <cmath>
@@ -22,6 +23,14 @@ HANDLE g_timer;
 bool g_oldTimer;
 LONGLONG g_spin;                         // the last part of a wait, which does not sleep
 
+// A picture of the world takes one round of the main loop, two at most. The video of a loading
+// screen takes 33 ms, and the game goes on loading in the rounds between its pictures.
+const LONG kVideoRounds = 3;
+volatile LONG g_rounds;                  // since the last picture
+LONG g_pictureRounds, g_plainPictures;   // thread that presents only
+volatile LONG g_video;
+volatile LONG g_videoAt;                 // GetTickCount of the last picture
+
 // Main thread only.
 const int kSites = 16;
 struct Site {
@@ -37,6 +46,7 @@ bool g_emptying;                         // the last call of the main loop retur
 LONGLONG g_lastCall, g_lastStart, g_waited;
 LONG g_startPresents, g_accepted, g_missed, g_onTime, g_skipped;
 LONGLONG g_errorSum, g_errorMax;         // how far past its target each wait ended
+LONG g_videoRounds;                      // without the wait, see LimiterWait
 LONG g_errorBig;                         // waits that ended more than 0.1 ms late
 LONGLONG g_lastEmpty;                    // when the queue was last found empty
 
@@ -56,6 +66,11 @@ PacerStats g_stats;
 void ChooseMainLoop() {
     const LONG kFrames = 240;
     LONG frames = g_presents - g_siteSince;
+    if (LimiterLoadingVideo()) {         // many rounds for each picture, which says nothing
+        for (int i = 0; i < g_siteCount; i++) g_sites[i].rounds = g_sites[i].seen = 0;
+        g_siteSince = g_presents;
+        return;
+    }
     if (frames < kFrames) return;
     int best = -1; LONG bestScore = 0;
     for (int i = 0; i < g_siteCount; i++) {
@@ -122,7 +137,20 @@ void LimiterRenderer(HMODULE d3d9) {
 void LimiterWindow(HWND w) { g_window = w; }
 HWND LimiterGameWindow() { return g_window; }
 
-void LimiterPresent(bool synced) { g_synced = synced; InterlockedIncrement(&g_presents); }
+void LimiterPresent(bool synced) {
+    g_synced = synced;
+    g_pictureRounds = InterlockedExchange(&g_rounds, 0);
+    g_plainPictures = g_pictureRounds >= kVideoRounds ? 0 : g_plainPictures + 1;
+    g_videoAt = (LONG)GetTickCount();
+    if (!g_plainPictures) g_video = 1;
+    else if (g_plainPictures == 2) g_video = 0;
+    InterlockedIncrement(&g_presents);
+}
+
+LONG LimiterRounds() { return g_pictureRounds; }
+
+// Without any picture for a while, as in a minimized window, the usual limit holds.
+bool LimiterLoadingVideo() { return g_video && GetTickCount() - (DWORD)g_videoAt < 250; }
 
 double LimiterFps(unsigned cap, unsigned margin, unsigned hz, bool synced) {
     double fps = cap;
@@ -149,24 +177,46 @@ QueueLook LimiterLook(const void* returnAddress, const void* const* stack) {
     return {returnAddress, false, false};
 }
 
+// The game has a limit of its own right after this place, which sleeps with Sleep(0) until its
+// time has come. It is off in the settings that the game reads, but it was seen waiting during
+// loading screens. comiss wait, 0; jbe <past the wait>: always past it.
+static void TurnOffGameLimit() {
+    const DWORD place = PlaceOf(P_GAME_LIMIT);
+    if (place) {
+        const DWORD jump = place + 13;
+        BYTE code[8];
+        memcpy(code, GameBase() + jump, 8);
+        DWORD distance;
+        memcpy(&distance, code + 2, 4);
+        distance++;                      // the new jump is one byte shorter
+        code[0] = 0xE9; memcpy(code + 1, &distance, 4); code[5] = 0x90;
+        if (WriteCode8(jump, code)) { LogLine("limite de fps do proprio jogo: desligado"); return; }
+    }
+    LogLine("limite de fps do proprio jogo: o jogo tem outro codigo ali");
+}
+
 bool LimiterFrame(const QueueLook& look) {
     LONG presents = g_presents;
     if (!presents || look.again) return false;
     LONGLONG now = Now();
+    bool main = false;
     if (!IsMainLoop(look.site)) {
         // The main loop was not seen for two frames, so this place stands in for it.
         if (presents - g_startPresents < 3) return false;
         g_missed++;
     } else {
+        main = true;
         // The loop calls once per waiting message, which is one frame.
         bool same = g_emptying && now - g_lastCall < g_freq / 1000;
         g_lastCall = now;
         if (same) return false;
     }
-    // Two frames never start this close together.
-    if (now - g_lastStart < g_freq / 1000) return false;
+    // Two frames never start this close together. Rounds behind a loading video can.
+    if (now - g_lastStart < g_freq / 1000 && !(main && LimiterLoadingVideo())) return false;
     g_startPresents = presents;
     g_accepted++;
+    InterlockedIncrement(&g_rounds);
+    if (g_accepted == 1 && g_cap) TurnOffGameLimit();
     if (!g_interval) g_lastStart = now;
     return true;
 }
@@ -204,6 +254,16 @@ void LimiterWait() {
     LONG interval = g_interval;
     if (!interval) return;
     LONGLONG now = Now();
+    if (LimiterLoadingVideo()) {
+        // Nobody sees these rounds, and waiting in them makes the loading longer. Two
+        // milliseconds keep the game's time steps in the range it knows.
+        const LONGLONG target = g_lastStart + g_freq / 500;
+        if (target > now) SleepUntil(target);
+        g_lastStart = Now();
+        g_secondStart = g_lastStart; g_secondFrames = 0; g_secondWork = 0;
+        g_videoRounds++;
+        return;
+    }
     FrameLagFrame(now - g_lastStart, interval);
     CountSecond(now - g_lastStart, now, interval);
     LONGLONG target = g_lastStart + interval;
@@ -267,6 +327,7 @@ void LimiterReport() {
     if (!g_accepted) return;
     LogLine("limitador: %ld quadros de %ld exibidos, %ld no ritmo do limite, espera media %.1f ms, %ld segundos abaixo do limite, %ld fora do laco principal, %ld consultas repetidas evitadas",
             g_accepted, g_presents, g_onTime, g_onTime ? g_waited * 1000.0 / g_freq / g_onTime : 0, g_slowSeconds, g_missed, g_skipped);
+    if (g_videoRounds) LogLine("voltas do jogo sem espera em telas de carregamento: %ld", g_videoRounds);
     if (g_onTime)
         LogLine("precisao do limite: erro medio %.4f ms, maior %.3f ms, %ld de %ld esperas com mais de 0,1 ms",
                 g_errorSum * 1000.0 / g_freq / g_onTime, g_errorMax * 1000.0 / g_freq, g_errorBig, g_onTime);

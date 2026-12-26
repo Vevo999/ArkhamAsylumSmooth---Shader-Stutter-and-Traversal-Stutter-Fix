@@ -1,5 +1,6 @@
 #include "loadslice.h"
 #include "gamecode.h"
+#include "limiter.h"
 #include "stats.h"
 #include <algorithm>
 #include <cstring>
@@ -123,16 +124,18 @@ void LoadSliceFrame() {
     if (now - g_firstTime > g_freq) g_cyclesPerUs = (double)(Cycles() - g_firstCycles) * g_freq / 1e6 / (now - g_firstTime);
     const LONGLONG passed = std::min(now - g_lastFrame, g_freq / 10);
     g_lastFrame = now;
-    g_frameUs += (passed * 1e6 / g_freq - g_frameUs) / 128;
+    // Behind the video of a loading screen there is no frame to disturb.
+    const bool video = LimiterLoadingVideo();
+    if (!video) g_frameUs += (passed * 1e6 / g_freq - g_frameUs) / 128;
     const double limitUs = g_nowUs;            // what the slice below ran with
     g_nowUs = LoadSliceFor(g_limitUs, g_frameUs);
-    if (!g_hurry) SetLimit(g_nowUs);
+    SetLimit(g_hurry || video ? kGameUs : g_nowUs);
     const DWORD took = LoadSliceTook;
     LoadSliceTook = 0;
     if (!took || g_cyclesPerUs <= 0) return;
     const double us = took / g_cyclesPerUs;
     g_slices++; g_sum += took; g_longest = std::max(g_longest, took);
-    if (us > 4000) g_over4++;
+    if (us > 4000 && !video) g_over4++;
     // A loading screen, or an area that is really late: full slices for two seconds in a
     // row bring the game's own limit back until there is little left to load.
     if (us >= limitUs * 0.8) g_full = std::min(g_full + passed, kHurryAfter * g_freq);
@@ -140,7 +143,7 @@ void LoadSliceFrame() {
     const bool hurry = g_hurry ? g_full > 0 : g_full >= kHurryAfter * g_freq;
     if (hurry == g_hurry) return;
     g_hurry = hurry;
-    SetLimit(hurry ? kGameUs : g_nowUs);
+    SetLimit(hurry || video ? kGameUs : g_nowUs);
     if (hurry) g_hurries++;
 }
 

@@ -11,6 +11,11 @@ void LimiterWindow(HWND w);              // the window whose monitor sets the li
 HWND LimiterGameWindow();
 // synced: the frame waits for the monitor (VSync).
 void LimiterPresent(bool synced);
+// The game is showing the video of a loading screen: it goes round its main loop several times
+// for each picture, because the video has a rate of its own.
+bool LimiterLoadingVideo();
+// Loop rounds between the last two pictures, for the thread that presents.
+LONG LimiterRounds();
 // The limit for a cap, a margin below the monitor in percent, and the monitor.
 double LimiterFps(unsigned cap, unsigned margin, unsigned hz, bool synced);
 // One look of the game at its message queue.

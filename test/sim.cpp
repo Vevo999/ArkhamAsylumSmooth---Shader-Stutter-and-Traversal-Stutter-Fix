@@ -131,8 +131,10 @@ int main(int argc, char** argv) {
     Jump(0xA2B5C0, (void*)&F_Init); Jump(0x9D0780, (void*)&F_Remove); Jump(0x9D0BE0, (void*)&F_Stream);
     std::vector<double> gaps; LONGLONG t0 = now(), last = 0; bool stubbed = false; LONG lagged = 0;
     auto load = (void(__cdecl*)())V(0x5C7D15);
+    // The main loop is known by the place that empties the queue, so there is one for all.
+    struct Main { static __attribute__((noinline)) void Turn(void(__cdecl* p)()) { p(); __asm__ volatile(""); } };
     while (now() - t0 < seconds * freq) {
-        pump();
+        Main::Turn(pump);
         LONGLONG s = now(); if (last && s - t0 > freq * 3) gaps.push_back((s - last) * 1000.0 / freq); last = s;
         if (stubbed) load(); lagged += *lag;
         LONGLONG work = now(); while (now() - work < freq / 1000) {}
@@ -146,6 +148,17 @@ int main(int argc, char** argv) {
     { int same = 0; double before = 0, after = 0; CHECK(V(0x5F6559)[0] == 0xE8 && V(0x5F701A)[0] == 0xE8);
       for (int i = 0; i < kRounds; i++) { const bool ok = bench.Run(i, msNow) == want[i]; same += ok; if (i > 2) { before += plainMs[i]; after += msNow; } }
       printf("memory search: %.2f ms by the game, %.2f ms by the DLL; %d of %d the same\n", before / (kRounds - 3), after / (kRounds - 3), same, kRounds); CHECK(same == kRounds); }
+    {
+        // A loading screen: its video gives a picture every 33 ms, and the game goes on loading in between.
+        CHECK(V(0x15064AB)[0] == 0xE9 && *(int*)V(0x15064AC) == 0x8B && V(0x15064B0)[0] == 0x90);
+        int rounds = 0, pictures = 0; float limit = 0; LONGLONG start = now(), next = start;
+        while (pictures < 30) { Main::Turn(pump); load(); rounds++; if (now() >= next) { if (pictures == 15) { limit = gotLimit; rounds = 0; start = now(); } pictures++; next += freq / 30; dev->Present(0, 0, 0, 0); } }
+        const double each = (now() - start) * 1000.0 / freq / rounds; printf("loading video: %.2f ms per round, slice limit %.1f ms\n", each, limit * 1000);
+        CHECK(each > 1.9 && each < 2.6 && limit > 0.0049f);
+        for (int i = 0; i < 20; i++) { Main::Turn(pump); load(); dev->Present(0, 0, 0, 0); }
+        start = now(); for (int i = 0; i < 40; i++) { Main::Turn(pump); load(); Sleep(2); dev->Present(0, 0, 0, 0); }
+        const double after = (now() - start) * 1000.0 / freq / 40; printf("after it: %.2f ms per frame, slice limit %.1f ms\n", after, gotLimit * 1000); CHECK(after > 4.8 && gotLimit < 0.0051f);
+    }
     std::sort(gaps.begin(), gaps.end()); double sum = 0; for (double g : gaps) sum += g;
     if (!gaps.empty()) printf("frames %u, %.2f fps, 1%% %.3f ms, median %.3f ms, 99%% %.3f ms\n", (unsigned)gaps.size(), gaps.size() * 1000 / sum, gaps[gaps.size() / 100], gaps[gaps.size() / 2], gaps[gaps.size() * 99 / 100]);
     printf("frame lag switch now %ld\n", *lag);

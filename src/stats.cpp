@@ -127,6 +127,17 @@ void StatsPresent(LONGLONG ps, LONGLONG pe) {
     }
     if (!prev) { g_minuteStart = pe; SamplerFrameEnd(g_render, false); return; }
     double ms = Ms(pe - prev);
+    // The video of a loading screen has a rate of its own, usually 30 pictures per second.
+    static LONG videoPictures, videoRounds; static double videoMs, videoLongest;
+    if (LimiterRounds() >= 3 && ms <= 1000) {
+        videoPictures++; videoRounds += LimiterRounds(); videoMs += ms; videoLongest = std::max(videoLongest, ms);
+        SamplerFrameEnd(g_render, false);
+        return;
+    }
+    if (videoPictures) {
+        LogLine("tela de carregamento com video: %ld imagens em %.0f ms (maior intervalo %.1f ms), o jogo deu %ld voltas", videoPictures, videoMs, videoLongest, videoRounds);
+        videoPictures = videoRounds = 0; videoMs = videoLongest = 0;
+    }
     g_presentTicks += pe - ps; g_presentCount++;
     bool hitch = g_avg > 0 && ms > 20 && ms > g_avg * 2 && ms <= 1000;
     // Short ones still show as a jump at high frame rates. The log gets one per second.
