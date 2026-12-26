@@ -32,6 +32,8 @@ LONG g_pictureRounds, g_plainPictures;   // thread that presents only
 volatile LONG g_video;
 volatile LONG g_videoAt;                 // GetTickCount of the last picture
 
+const double kUnknownMonitor = 200;
+
 // Main thread only.
 const int kSites = 16;
 struct Site {
@@ -117,7 +119,7 @@ void LimiterInit(unsigned fpsCap, unsigned vrrMargin) {
     g_freq = f.QuadPart;
     g_cap = fpsCap; g_margin = vrrMargin;
     if (!g_cap) return;
-    g_interval = (LONG)(g_freq / g_cap);
+    g_interval = (LONG)(g_freq / LimiterFps(g_cap, g_margin, 0, false));   // until the monitor is known
     // Windows 10 1803 and later. The timer usually wakes within half a millisecond, but
     // under load it can take more than one, so the last two are spent looking at the clock.
     g_timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
@@ -156,7 +158,7 @@ bool LimiterLoadingVideo() { return g_video && GetTickCount() - (DWORD)g_videoAt
 
 double LimiterFps(unsigned cap, unsigned margin, unsigned hz, bool synced) {
     double fps = cap;
-    if (!hz) return fps;
+    if (!hz) return std::min(fps, kUnknownMonitor);
     // With VSync the monitor sets the pace. A limit just below it would repeat a frame now
     // and then, so ours stays above. Windows also says 59 for 59.94.
     if (synced) return std::min(fps, hz * 1.05);

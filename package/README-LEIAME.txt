@@ -1,4 +1,4 @@
-ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.8
+ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.9
 ==========================================================
 (English below)
 
@@ -16,17 +16,22 @@ de onde parou.
 
 SERVE PARA O MEU PC?
 A DLL olha o PC e se ajusta sozinha:
-- Monitor: o limite de fps fica 5% abaixo dos Hz do monitor em que o jogo esta, no maximo 200.
-  60 Hz = 57, 75 = 71, 120 = 114, 144 = 136, 165 = 156, 180 = 171, 240 ou mais = 200.
+- Monitor: o limite de fps fica 5% abaixo dos Hz do monitor em que o jogo esta.
+  60 Hz = 57, 75 = 71, 120 = 114, 144 = 136, 165 = 156, 180 = 171, 240 = 228, 360 = 342.
 - Placa de video: com um driver Vulkan recente (NVIDIA, AMD ou Intel) usa o DXVK. Sem ele, usa o
   DirectX do Windows; nesse caso a preparacao dos shaders nao funciona, o resto sim.
 - Memoria: a area para texturas diminui em placas ou PCs com pouca memoria.
 - Outra versao do executavel (GOG, Epic): os pontos do codigo sao procurados. O que nao for
   encontrado fica desligado, sem impedir o jogo de abrir.
 Linux e Steam Deck: opcao de inicializacao WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-As versoes ate a 0.3.7 foram jogadas em um unico PC, com Windows. A 0.3.8 so foi
+As versoes ate a 0.3.8 foram jogadas em um unico PC, com Windows. A 0.3.9 so foi
 testada em simulador, com um programa no lugar do jogo. Veja
 ArkhamSmooth.log se algo falhar.
+
+NOVO NA 0.3.9
+- O limite de fps nao para mais em 200: fica so a regra de 5% abaixo dos Hz de cada monitor. No PC
+  de teste, um monitor de 240 Hz nao acompanhava os 200 fps e a camera perdia a fluidez.
+  Copie tambem o ArkhamSmooth.ini novo, porque o antigo tem FpsCap=200.
 
 NOVO NA 0.3.8
 - De volta o modo de latencia baixa (LowLatency=1), que tinha saido na 0.3.7.
@@ -126,16 +131,22 @@ comes back only after a video driver update. If interrupted, it goes on from whe
 
 DOES IT FIT MY PC?
 The DLL looks at the PC and adapts:
-- Monitor: the fps cap is 5% below the refresh rate of the monitor the game is on, 200 at most.
+- Monitor: the fps cap is 5% below the refresh rate of the monitor the game is on:
+  57 at 60 Hz, 136 at 144 Hz, 228 at 240 Hz.
 - Video card: with a recent Vulkan driver (NVIDIA, AMD or Intel) it uses DXVK. Otherwise it uses
   the DirectX of Windows; then shaders are not prepared, and the rest works.
 - Memory: less memory for textures on video cards or PCs with little of it.
 - Another version of the exe (GOG, Epic): the places in the code are searched for. What is not
   found stays off, and the game still opens.
 Linux and Steam Deck: launch option WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-Versions up to 0.3.7 were played on a single PC, with Windows. 0.3.8 was only tested in
+Versions up to 0.3.8 were played on a single PC, with Windows. 0.3.9 was only tested in
 a simulator, with a small program in place of the game. See
 ArkhamSmooth.log if something fails.
+
+NEW IN 0.3.9
+- The fps limit no longer stops at 200: only the rule of 5% below the refresh rate of each monitor
+  is left. On the test PC, a 240 Hz monitor did not follow 200 fps and the camera was not smooth.
+  Copy the new ArkhamSmooth.ini too, because the old one has FpsCap=200.
 
 NEW IN 0.3.8
 - The low latency mode (LowLatency=1), gone in 0.3.7, is back.

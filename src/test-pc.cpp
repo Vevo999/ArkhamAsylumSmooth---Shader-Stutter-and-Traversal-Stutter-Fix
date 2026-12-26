@@ -25,7 +25,8 @@ int main() {
     CHECK(LimiterFps(200, 5, 144, false) == 136);
     CHECK(LimiterFps(200, 5, 60, false) == 57);
     { const unsigned hz[] = {75, 100, 120, 165, 170, 180, 210, 211, 360, 540}, want[] = {71, 95, 114, 156, 161, 171, 199, 200, 200, 200}; for (int i = 0; i < 10; i++) CHECK(LimiterFps(200, 5, hz[i], false) == want[i]); }
-    CHECK(LimiterFps(200, 5, 0, false) == 200);
+    CHECK(LimiterFps(200, 5, 0, false) == 200 && LimiterFps(1000, 5, 0, false) == 200 && LimiterFps(90, 5, 0, false) == 90);
+    { const unsigned hz[] = {60, 75, 120, 144, 165, 180, 240, 360, 480}, want[] = {57, 71, 114, 136, 156, 171, 228, 342, 456}; for (int i = 0; i < 9; i++) CHECK(LimiterFps(1000, 5, hz[i], false) == want[i]); }
     CHECK(LimiterFps(200, 0, 60, false) == 200);
     CHECK(LimiterFps(200, 5, 59, true) > 60);        // 59.94 Hz with VSync
     CHECK(LimiterFps(200, 5, 240, true) == 200);

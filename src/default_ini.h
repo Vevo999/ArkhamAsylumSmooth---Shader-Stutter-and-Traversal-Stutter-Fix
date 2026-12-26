@@ -24,11 +24,12 @@ Renderer=auto
 SubtitleScale=100
 
 ; --- Limite de fps / Frame rate cap ---
-; PT: Limite maximo de fps. O limite escolhido no launcher e ignorado. 0 = deixa o limitador do
-;     proprio jogo, com o valor do launcher
-; EN: Highest frame rate. The limit set in the launcher is ignored. 0 = the game's own limiter,
-;     with the launcher's value
-FpsCap=200
+; PT: Limite maximo de fps, alem do que vem dos Hz do monitor. 1000 = so o monitor decide. O limite
+;     do launcher e ignorado. 0 = deixa o limitador do proprio jogo, com o valor do launcher
+; EN: Highest frame rate, besides the one that comes from the monitor. 1000 = only the monitor
+;     decides. The limit set in the launcher is ignored. 0 = the game's own limiter, with the
+;     launcher's value
+FpsCap=1000
 ; PT: O limite fica esta porcentagem abaixo dos Hz do monitor em que o jogo esta, para o G-Sync ou
 ;     FreeSync nao sair da faixa. Acompanha sozinho a troca de monitor ou de Hz. 0 = ignora o monitor
 ; EN: Keeps the cap this many percent below the refresh rate of the monitor the game is on, so

@@ -97,8 +97,8 @@ HRESULT WINAPI H_CreateDevice(void* di, REFGUID id, void** out, void* outer) {
     return r;
 }
 
-// ---- the game's clock: fstp qword [seconds], after its fps limit
-const volatile double* GameClock() {
+// ---- the game's clock: fstp qword [length of the frame], after its fps limit
+const volatile double* GameStep() {
     const DWORD place = PlaceOf(P_GAME_LIMIT);
     static const BYTE kStore[] = {0xDD, 0x1D};
     if (!place || !CodeIs(place + 0xE1, kStore, 2)) return nullptr;
@@ -122,10 +122,10 @@ void SmoothTestDirectInput(void* directInput) {
 
 void SmoothTestFrame() {
     if (!g_on) return;
-    // At the start of a frame the game's clock still has the time of the one before, so it is
-    // compared with how long that one took.
-    static LONGLONG start; static double length, before, clock;
-    static const volatile double* source = GameClock();
+    // The game measures a frame after this place, so what it has now is the frame before the one
+    // that ends here.
+    static LONGLONG start; static double length, before;
+    static const volatile double* source = GameStep();
     static LONG quiet = 100, pending;
     const LONGLONG now = Now();
     const double lengthNow = start ? (double)(now - start) / g_freq : 0;
@@ -136,8 +136,7 @@ void SmoothTestFrame() {
     }
     before = length; length = lengthNow;
     if (source) {
-        const double t = *source, step = t - clock;
-        clock = t;
+        const double step = *source;
         if (before > 0 && before < 0.05 && step > 0 && step < 1) {
             InterlockedIncrement(&g_seen.clocks);
             if (Far(step, before)) InterlockedIncrement(&g_seen.wrongClocks);
