@@ -33,7 +33,7 @@ Versão 0.3.9, 4 MB. **Ainda não testada com o jogo real no Linux**: veja [Linu
 A preparação dos shaders precisa de um driver de vídeo [compatível com o DXVK](https://github.com/doitsujin/dxvk/wiki/Driver-support). Sem ele, o ArkhamSmooth usa o DirectX do Windows e segue sem essa parte.
 
 > [!NOTE]
-> **O ArkhamSmooth só rodou no jogo real em um PC**, até a versão 0.3.8; a 0.3.9 só foi testada em simulador. Esse PC: Windows, versão da Steam, Ryzen 7 9800X3D e RTX 5090. Nele, a tela cheia em janela funciona e o registro mostrou o G-Sync ativo na janela. Outros PCs só foram testados em simulador, com um pequeno programa no lugar do jogo. Conte como foi em [Issues](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/issues).
+> **O ArkhamSmooth só rodou no jogo real em um PC**, até a versão 0.3.9. Esse PC: Windows, versão da Steam, Ryzen 7 9800X3D e RTX 5090. Nele, a tela cheia em janela funciona e o registro mostrou o G-Sync ativo na janela, com o monitor de 240 Hz acompanhando os 228 fps do limite. Outros PCs só foram testados em simulador, com um pequeno programa no lugar do jogo. Conte como foi em [Issues](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/issues).
 
 ## Tela cheia em janela e G-Sync
 
