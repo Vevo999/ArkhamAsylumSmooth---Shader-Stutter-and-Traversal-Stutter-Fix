@@ -1,0 +1,151 @@
+#include "loadslice.h"
+#include "gamecode.h"
+#include "stats.h"
+#include <algorithm>
+#include <cstring>
+
+// Once per frame the game goes on loading in the background, on the main thread, and stops
+// after 5 ms. When an area is ready it is then added to the world, in steps that stop after
+// another 5 ms. Both were chosen for 60 fps: at 200 the whole frame lasts 5 ms, so a frame that
+// loads takes two or three times as long. This changes only the time they are given: the same
+// code loads the same things, in more and smaller slices. The time grows with the frame, so
+// that a PC at 60 fps, which has fewer slices in a second, does not get its areas late.
+extern "C" { extern float LoadSliceLimit; }
+
+namespace {
+// fld qword [5.0], where a step of adding an area compares the time it took
+const Place kSteps[] = {P_STEP0, P_STEP1, P_STEP2, P_STEP3, P_STEP4};
+const double kGameUs = 5000;
+const LONGLONG kHurryAfter = 2;                   // seconds of full slices
+
+unsigned g_limitUs;                       // for a frame of 5 ms
+double g_frameUs = 5000, g_nowUs;         // usual frame time, and the limit that goes with it
+const char* g_state;
+LONGLONG g_freq, g_firstTime, g_lastFrame, g_full;
+unsigned long long g_firstCycles;
+bool g_hurry;
+double g_cyclesPerUs;
+LONG g_slices, g_over4, g_hurries;
+unsigned long long g_sum;
+DWORD g_longest;
+volatile double g_stepMs = 5;             // read by the game's code
+int g_steps;
+
+void SetLimit(double us) {
+    LoadSliceLimit = (float)(us / 1e6);
+    g_stepMs = us / 1000;
+}
+
+unsigned long long Cycles() { return __builtin_ia32_rdtsc(); }
+}
+
+extern "C" {
+__attribute__((used)) DWORD LoadSliceTarget;      // the game's function
+__attribute__((used)) float LoadSliceLimit;       // seconds
+__attribute__((used)) DWORD LoadSliceStart, LoadSliceTook;
+
+// The game's compiler may count on registers the loader leaves alone, so only the time
+// limit changes. The stack on entry: return address, use the limit, limit.
+__attribute__((naked, used)) void LoadSliceEntry() {
+    __asm__(
+        "pushl %eax\n pushl %edx\n rdtsc\n movl %eax, _LoadSliceStart\n popl %edx\n popl %eax\n"
+        // The smaller of both limits; positive floats compare like integers.
+        "pushl 8(%esp)\n pushl %eax\n movl _LoadSliceLimit, %eax\n cmpl 4(%esp), %eax\n jge 1f\n movl %eax, 4(%esp)\n"
+        "1: popl %eax\n pushl 8(%esp)\n"
+        "call *_LoadSliceTarget\n"
+        "leal 8(%esp), %esp\n"
+        "pushl %eax\n pushl %edx\n rdtsc\n subl _LoadSliceStart, %eax\n movl %eax, _LoadSliceTook\n popl %edx\n popl %eax\n"
+        "ret\n");
+}
+}
+
+unsigned LoadSliceFor(unsigned limitUs, double frameUs) {
+    return std::max(limitUs, (unsigned)std::min(kGameUs, limitUs * frameUs / 5000));
+}
+
+bool LoadSlicePatch(BYTE* call, BYTE* loader) {
+    // fld [0.005]; push ecx; fstp [esp]; push 1; call loader
+    if (memcmp(call - 12, "\xD9\x05", 2) || memcmp(call - 6, "\x51\xD9\x1C\x24\x6A\x01\xE8", 7)) return false;
+    DWORD offset;
+    memcpy(&offset, call + 1, 4);
+    if ((DWORD)(ULONG_PTR)call + 5 + offset != (DWORD)(ULONG_PTR)loader) return false;
+    LoadSliceTarget = (DWORD)(ULONG_PTR)loader;
+    SetLimit(g_limitUs);
+    DWORD old;
+    if (!VirtualProtect(call, 5, PAGE_EXECUTE_READWRITE, &old)) return false;
+    // Only the main thread runs this code, and it is the one here.
+    offset = (DWORD)(ULONG_PTR)&LoadSliceEntry - (DWORD)(ULONG_PTR)(call + 5);
+    memcpy(call + 1, &offset, 4);
+    VirtualProtect(call, 5, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), call, 5);
+    return true;
+}
+
+void LoadSliceInit(unsigned limitUs) {
+    LARGE_INTEGER f; QueryPerformanceFrequency(&f);
+    g_freq = f.QuadPart;
+    g_limitUs = limitUs; g_nowUs = limitUs;
+    g_firstTime = Now(); g_firstCycles = Cycles();
+}
+
+static void InstallSteps() {
+    const double five = 5;
+    bool known = true;
+    for (Place p : kSteps) known = known && PlaceOf(p) && CodeIs(AddressIn(PlaceOf(p) + 2), &five, 8);
+    for (Place p : kSteps) if (known && WriteCode(PlaceOf(p) + 2, (DWORD)(ULONG_PTR)&g_stepMs)) g_steps++;
+    LogLine("entrada de areas em passos menores: %s", known ? "ligada" : "desligada, o jogo tem outro codigo ali");
+}
+
+static void Install() {
+    InstallSteps();
+    BYTE* base = GameBase();
+    const DWORD site = PlaceOf(P_LOAD_CALL), loader = PlaceOf(P_LOADER);
+    if (site && loader && LoadSlicePatch(base + site + 12, base + loader)) {
+        g_state = "ligada";
+        float value = 0;
+        ReadProcessMemory(GetCurrentProcess(), base + AddressIn(site + 2), &value, 4, nullptr);
+        LogLine("carga em fatias menores ligada: %.1f ms por quadro, o jogo usa %.1f", LoadSliceLimit * 1000, value * 1000);
+        return;
+    }
+    g_state = "desligada";
+    LogLine("carga em fatias menores desligada: o jogo tem outro codigo ali");
+}
+
+void LoadSliceFrame() {
+    if (!g_limitUs) return;
+    const LONGLONG now = Now();
+    if (!g_state) {
+        Install();
+        g_lastFrame = now;
+        return;
+    }
+    if (!LoadSliceTarget) return;
+    if (now - g_firstTime > g_freq) g_cyclesPerUs = (double)(Cycles() - g_firstCycles) * g_freq / 1e6 / (now - g_firstTime);
+    const LONGLONG passed = std::min(now - g_lastFrame, g_freq / 10);
+    g_lastFrame = now;
+    g_frameUs += (passed * 1e6 / g_freq - g_frameUs) / 128;
+    const double limitUs = g_nowUs;            // what the slice below ran with
+    g_nowUs = LoadSliceFor(g_limitUs, g_frameUs);
+    if (!g_hurry) SetLimit(g_nowUs);
+    const DWORD took = LoadSliceTook;
+    LoadSliceTook = 0;
+    if (!took || g_cyclesPerUs <= 0) return;
+    const double us = took / g_cyclesPerUs;
+    g_slices++; g_sum += took; g_longest = std::max(g_longest, took);
+    if (us > 4000) g_over4++;
+    // A loading screen, or an area that is really late: full slices for two seconds in a
+    // row bring the game's own limit back until there is little left to load.
+    if (us >= limitUs * 0.8) g_full = std::min(g_full + passed, kHurryAfter * g_freq);
+    else g_full = std::max<LONGLONG>(g_full - 2 * passed, 0);
+    const bool hurry = g_hurry ? g_full > 0 : g_full >= kHurryAfter * g_freq;
+    if (hurry == g_hurry) return;
+    g_hurry = hurry;
+    SetLimit(hurry ? kGameUs : g_nowUs);
+    if (hurry) g_hurries++;
+}
+
+void LoadSliceReport() {
+    if (!g_state || !g_slices || g_cyclesPerUs <= 0) return;
+    LogLine("carga em fatias menores %s: limite de %.1f ms agora, %ld fatias, %.2f ms em media, maior %.1f ms, %ld acima de 4 ms, %ld vezes no limite do jogo por carga longa",
+            g_state, g_nowUs / 1000, g_slices, g_sum / g_cyclesPerUs / 1000 / g_slices, g_longest / g_cyclesPerUs / 1000, g_over4, g_hurries);
+}

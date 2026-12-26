@@ -1,0 +1,15 @@
+# Built files
+/install/
+*.zip
+!/download/ArkhamAsylumSmooth-*.zip
+*.dll
+*.exe
+
+# Never commit: game files, captured game data, logs and saves
+*.bin
+*.ppm
+*.log
+*.log.anterior
+*.upk
+*.tfc
+*.sgd

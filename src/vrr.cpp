@@ -1,0 +1,49 @@
+#include <windows.h>
+#include "vrr.h"
+#include "stats.h"
+
+namespace {
+// From nvapi.h and nvapi_interface.h, which NVIDIA publishes: https://github.com/NVIDIA/nvapi
+struct VrrInfo { DWORD version, flags, reserved[4]; };
+const DWORD kVersion = sizeof(VrrInfo) | 1 << 16;
+typedef void* (__cdecl* QueryFn)(DWORD id);
+typedef int (__cdecl* InitializeFn)();
+typedef int (__cdecl* DisplayIdFn)(const char* name, DWORD* id);
+typedef int (__cdecl* VrrInfoFn)(DWORD display, VrrInfo* info);
+
+bool g_tried;
+DisplayIdFn g_displayId;
+VrrInfoFn g_vrrInfo;
+DWORD g_last = ~0u;
+}
+
+void VrrCheck(HWND window) {
+    if (!window) return;
+    // G-Sync rests while the game is in the back.
+    DWORD front = 0; GetWindowThreadProcessId(GetForegroundWindow(), &front);
+    if (front != GetCurrentProcessId()) return;
+    if (!g_tried) {
+        g_tried = true;
+        // The driver has loaded it when there is a card of theirs.
+        HMODULE m = GetModuleHandleW(L"nvapi.dll");
+        QueryFn query = m ? (QueryFn)(void*)GetProcAddress(m, "nvapi_QueryInterface") : nullptr;
+        InitializeFn initialize = query ? (InitializeFn)query(0x0150E828) : nullptr;
+        if (initialize && !initialize()) {
+            g_displayId = (DisplayIdFn)query(0xAE457190);
+            g_vrrInfo = (VrrInfoFn)query(0xDF8FDA57);
+        }
+    }
+    if (!g_displayId || !g_vrrInfo) return;
+    MONITORINFOEXA mi; mi.cbSize = sizeof(mi);
+    DWORD display = 0;
+    VrrInfo info = {kVersion, 0, {}};
+    if (!GetMonitorInfoA(MonitorFromWindow(window, MONITOR_DEFAULTTOPRIMARY), &mi) || g_displayId(mi.szDevice, &display)) return;
+    const int result = g_vrrInfo(display, &info);
+    const DWORD now = result ? 0x80000000u | (DWORD)result : info.flags & 31;
+    if (now == g_last) return;
+    g_last = now;
+    if (result) { LogLine("G-Sync: o driver nao respondeu (%d)", result); return; }
+    const VrrState s = VrrFrom(info.flags);
+    LogLine("G-Sync: %s; possivel %d, pedido %d, monitor no modo %d", s.active ? "ativo, o monitor acompanha o fps" : "NAO esta ativo, o monitor fica em Hz fixos",
+            s.possible, s.requested, s.inMode);
+}
