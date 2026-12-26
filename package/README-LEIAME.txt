@@ -24,7 +24,7 @@ A DLL olha o PC e se ajusta sozinha:
 - Outra versao do executavel (GOG, Epic): os pontos do codigo sao procurados. O que nao for
   encontrado fica desligado, sem impedir o jogo de abrir.
 Linux e Steam Deck: opcao de inicializacao WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-As versoes 0.1.0 a 0.3.4 foram jogadas em um PC. A 0.3.5 so foi testada fora do jogo completo. Veja
+Todas as versoes, inclusive a 0.3.5, foram jogadas em um unico PC, com Windows. Veja
 ArkhamSmooth.log se algo falhar.
 
 NOVO NA 0.3.5
@@ -116,7 +116,7 @@ The DLL looks at the PC and adapts:
 - Another version of the exe (GOG, Epic): the places in the code are searched for. What is not
   found stays off, and the game still opens.
 Linux and Steam Deck: launch option WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-Versions 0.1.0 to 0.3.4 were played on one PC. 0.3.5 was only tested outside the complete game. See
+All versions, 0.3.5 included, were played on a single PC, with Windows. See
 ArkhamSmooth.log if something fails.
 
 NEW IN 0.3.5

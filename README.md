@@ -33,7 +33,7 @@ Version 0.3.5, 4 MB. **Not yet tested with the real game on Linux**: see [Linux 
 The shader preparation needs a video driver that [DXVK supports](https://github.com/doitsujin/dxvk/wiki/Driver-support). Without one, ArkhamSmooth uses the DirectX of Windows and goes on without that part.
 
 > [!NOTE]
-> **Version 0.3.5 has not run in the real game yet.** It fixes the borderless full screen of 0.3.4, which the video driver still took for exclusive full screen, and it passed in a simulator. Versions 0.1.0 to 0.3.4 have run in the real game on one PC only: Windows, the Steam version, a Ryzen 7 9800X3D and an RTX 5090. Other PCs have only been tested in a simulator, with a small program in place of the game. Reports are welcome in [Issues](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/issues).
+> **ArkhamSmooth has run in the real game on one PC only**, version 0.3.5 included: Windows, the Steam version, a Ryzen 7 9800X3D and an RTX 5090. On it, the borderless full screen works and the log showed G-Sync active in the window. Other PCs have only been tested in a simulator, with a small program in place of the game. Reports are welcome in [Issues](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/issues).
 
 ## Borderless full screen and G-Sync
 
