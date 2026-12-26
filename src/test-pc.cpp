@@ -1,7 +1,6 @@
 // The rules that adapt to the PC: monitor, processor, video memory, text files.
-// i686-w64-mingw32-g++ -std=c++17 -O2 -msse2 -static -o test-pc.exe test-pc.cpp config.cpp limiter.cpp loadslice.cpp framelag.cpp subtitles.cpp gamecode.cpp
+// i686-w64-mingw32-g++ -std=c++17 -O2 -msse2 -static -o test-pc.exe test-pc.cpp config.cpp limiter.cpp loadslice.cpp subtitles.cpp gamecode.cpp
 #include "config.h"
-#include "framelag.h"
 #include "subtitles.h"
 #include "gamecode.h"
 #include <cmath>
@@ -39,11 +38,6 @@ int main() {
     CHECK(SubtitleScaleFor(1280, 720, 100) == 1 && SubtitleScaleFor(800, 600, 100) == 1 && SubtitleScaleFor(3840, 2160, 0) == 1);
     CHECK(SubtitleScaleFor(1920, 1080, 100) == 1.5 && SubtitleScaleFor(3840, 2160, 100) == 3 && SubtitleScaleFor(3440, 1440, 100) == 2 && SubtitleScaleFor(5120, 1440, 100) == 2);
     CHECK(std::fabs(SubtitleScaleFor(1280, 800, 130) - 1.28) < 0.001 && std::fabs(SubtitleScaleFor(3840, 2160, 130) - 3.84) < 0.001);
-    // The frame between the controls and the picture: gone with time to spare, back when it costs fps.
-    { LagRule r; LONGLONG t = 0; int i = 0; while (r.Next(400, 1000, t += 1000, 1000000) && i < 1000) i++; CHECK(i >= 60 && i < 100 && !r.overlap);
-      i = 0; while (!r.Next(980, 1000, t += 1000, 1000000) && i < 1000) i++; CHECK(i < 200 && r.overlap);
-      i = 0; while (r.Next(400, 1000, t += 1000, 1000000) && i < 100000) i++; CHECK(i > 4500 && !r.overlap); }
-    { LagRule r; for (int i = 0; i < 500; i++) r.Next(990, 1000, i * 1000, 1000000); CHECK(r.overlap); }      // a slow PC keeps the game's way
     // Finding code: once, with addresses left out, up to the last byte.
     { const BYTE c[] = {1, 0xE8, 9, 9, 9, 9, 7, 0xE8, 1, 2, 3, 4, 8}; CHECK(FindCode(c, 13, "E8????????07") == 2 && FindCode(c, 13, "E8????????08") == 8 && !FindCode(c, 13, "E8????????") && !FindCode(c, 12, "E8????????08") && !FindCode(c, 13, "E8????????09")); }
     // Texture memory.

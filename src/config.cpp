@@ -122,7 +122,6 @@ Config ParseConfig(const std::string& text) {
         else if (IEquals(k, "DrawDistance")) c.drawDistance = !n ? 0 : n < 100 ? 100 : n > 1000 ? 1000 : n;
         else if (IEquals(k, "LodDistance")) c.lodDistance = !n ? 0 : n < 100 ? 100 : n > 1000 ? 1000 : n;
         else if (IEquals(k, "SubtitleScale")) c.subtitleScale = n > 300 ? 300 : n;
-        else if (IEquals(k, "LowLatency")) c.lowLatency = n != 0;
         else if (IEquals(k, "VSync")) c.vsync = n != 0;
         else if (IEquals(k, "FastEvents")) c.fastEvents = n != 0;
         else if (IEquals(k, "ClothCache")) c.clothCache = n != 0;

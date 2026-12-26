@@ -1,4 +1,4 @@
-ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.6
+ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.7
 ==========================================================
 (English below)
 
@@ -24,9 +24,14 @@ A DLL olha o PC e se ajusta sozinha:
 - Outra versao do executavel (GOG, Epic): os pontos do codigo sao procurados. O que nao for
   encontrado fica desligado, sem impedir o jogo de abrir.
 Linux e Steam Deck: opcao de inicializacao WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-As versoes ate a 0.3.5 foram jogadas em um unico PC, com Windows. A 0.3.6 so foi
+As versoes ate a 0.3.6 foram jogadas em um unico PC, com Windows. A 0.3.7 so foi
 testada em simulador, com um programa no lugar do jogo. Veja
 ArkhamSmooth.log se algo falhar.
+
+NOVO NA 0.3.7
+- Removido o modo de latencia baixa (LowLatency), que tirava um quadro da fila entre o comando e a
+  imagem. A fila volta a ser a do jogo. Se a linha LowLatency ficou no seu ini, ela e ignorada.
+- Corrigido o limite de fps em menus muito leves, que na 0.3.6 podia ser ultrapassado.
 
 NOVO NA 0.3.6
 - Telas de carregamento com video: o jogo passava mais da metade do tempo parado, esperando o
@@ -124,9 +129,15 @@ The DLL looks at the PC and adapts:
 - Another version of the exe (GOG, Epic): the places in the code are searched for. What is not
   found stays off, and the game still opens.
 Linux and Steam Deck: launch option WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-Versions up to 0.3.5 were played on a single PC, with Windows. 0.3.6 was only tested in
+Versions up to 0.3.6 were played on a single PC, with Windows. 0.3.7 was only tested in
 a simulator, with a small program in place of the game. See
 ArkhamSmooth.log if something fails.
+
+NEW IN 0.3.7
+- Removed the low latency mode (LowLatency), which took a frame out of the queue between the
+  controls and the picture. The queue is the game's own again. A LowLatency line left in your ini
+  is ignored.
+- Fixed the fps limit in very light menus, which 0.3.6 could exceed.
 
 NEW IN 0.3.6
 - Loading screens with a video: the game spent more than half of the time idle, waiting for the

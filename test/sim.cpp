@@ -129,14 +129,14 @@ int main(int argc, char** argv) {
     bench.Init(V(0x400000), 60000, Jump); for (int i = 0; i < kRounds; i++) want[i] = bench.Run(i, plainMs[i]);
     HMODULE loader = LoadLibraryW(L"PhysXLoader.dll"); void** cooking = (void**)((void*(__cdecl*)(DWORD))GetProcAddress(loader, "NxGetCookingLib"))(0x2080100); void** cookFunctions = *(void***)cooking; void* const plainCook = cookFunctions[7]; cookedAt = (int*)GetProcAddress(GetModuleHandleW(L"PhysXCooking.dll"), "cooked"); *(void**)V(0x26B63E4) = cooking;
     Jump(0xA2B5C0, (void*)&F_Init); Jump(0x9D0780, (void*)&F_Remove); Jump(0x9D0BE0, (void*)&F_Stream);
-    std::vector<double> gaps; LONGLONG t0 = now(), last = 0; bool stubbed = false; LONG lagged = 0;
+    std::vector<double> gaps; LONGLONG t0 = now(), last = 0; bool stubbed = false;
     auto load = (void(__cdecl*)())V(0x5C7D15);
     // The main loop is known by the place that empties the queue, so there is one for all.
     struct Main { static __attribute__((noinline)) void Turn(void(__cdecl* p)()) { p(); __asm__ volatile(""); } };
     while (now() - t0 < seconds * freq) {
         Main::Turn(pump);
         LONGLONG s = now(); if (last && s - t0 > freq * 3) gaps.push_back((s - last) * 1000.0 / freq); last = s;
-        if (stubbed) load(); lagged += *lag;
+        if (stubbed) load();
         LONGLONG work = now(); while (now() - work < freq / 1000) {}
         dev->Clear(0, 0, D3DCLEAR_TARGET, 0xff000000 | rand(), 1, 0); dev->Present(0, 0, 0, 0);
         if (!stubbed && s - t0 > freq) {
@@ -161,7 +161,10 @@ int main(int argc, char** argv) {
     }
     std::sort(gaps.begin(), gaps.end()); double sum = 0; for (double g : gaps) sum += g;
     if (!gaps.empty()) printf("frames %u, %.2f fps, 1%% %.3f ms, median %.3f ms, 99%% %.3f ms\n", (unsigned)gaps.size(), gaps.size() * 1000 / sum, gaps[gaps.size() / 100], gaps[gaps.size() / 2], gaps[gaps.size() * 99 / 100]);
-    printf("frame lag switch now %ld\n", *lag);
+    CHECK(*lag == 1);        // the game's own way of queueing frames is left alone
+    { // A menu: next to no work in a frame, and the limit still holds.
+      LONGLONG start = now(); for (int i = 0; i < 60; i++) { Main::Turn(pump); dev->Present(0, 0, 0, 0); }
+      const double each = (now() - start) * 1000.0 / freq / 60; printf("menu: %.2f ms per frame\n", each); CHECK(each > 4.8 && each < 6); }
     printf("load slices %d, limit %.2f ms\n", slices, gotLimit * 1000);
     CHECK(slices > 10 && gotLimit > 0.0019f && gotLimit < 0.0051f);
     const double* step[5]; const DWORD at[5] = {0x9B07FB, 0x9D0012, 0x9D0087, 0x9D012E, 0x9D056A};

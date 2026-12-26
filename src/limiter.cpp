@@ -1,6 +1,5 @@
 #include "limiter.h"
 #include "config.h"
-#include "framelag.h"
 #include "gamecode.h"
 #include "stats.h"
 #include <algorithm>
@@ -44,6 +43,7 @@ int g_siteCount, g_best;
 LONG g_siteSince;
 bool g_emptying;                         // the last call of the main loop returned a message
 LONGLONG g_lastCall, g_lastStart, g_waited;
+bool g_lastWasMain;                      // the main loop started the last frame
 LONG g_startPresents, g_accepted, g_missed, g_onTime, g_skipped;
 LONGLONG g_errorSum, g_errorMax;         // how far past its target each wait ended
 LONG g_videoRounds;                      // without the wait, see LimiterWait
@@ -211,8 +211,10 @@ bool LimiterFrame(const QueueLook& look) {
         g_lastCall = now;
         if (same) return false;
     }
-    // Two frames never start this close together. Rounds behind a loading video can.
-    if (now - g_lastStart < g_freq / 1000 && !(main && LimiterLoadingVideo())) return false;
+    // A place that stood in for the main loop may have started this frame already. Two calls of
+    // the main loop are two frames, however short, as in a menu.
+    if (now - g_lastStart < g_freq / 1000 && !(main && g_lastWasMain)) return false;
+    g_lastWasMain = main;
     g_startPresents = presents;
     g_accepted++;
     InterlockedIncrement(&g_rounds);
@@ -264,7 +266,6 @@ void LimiterWait() {
         g_videoRounds++;
         return;
     }
-    FrameLagFrame(now - g_lastStart, interval);
     CountSecond(now - g_lastStart, now, interval);
     LONGLONG target = g_lastStart + interval;
     if (target <= now) { g_lastStart = now; return; }

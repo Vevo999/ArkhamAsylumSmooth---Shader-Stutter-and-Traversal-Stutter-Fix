@@ -7,7 +7,7 @@
 // Nothing is changed unless every place that an improvement needs was found exactly once.
 enum Place {
     P_LOAD_CALL, P_LOADER, P_STEP0, P_STEP1, P_STEP2,
-    P_STEP3, P_STEP4, P_FRAME_SYNC, P_TRIM_CALL, P_SPLIT_CALL,
+    P_STEP3, P_STEP4, P_TRIM_CALL, P_SPLIT_CALL,
     P_DRAW_CALL, P_MOVIE_CALL0, P_MOVIE_CALL1, P_TRIM, P_SPLIT,
     P_DRAW, P_MOVIE, P_WRAP, P_DRAW_STRING, P_STRING_SIZE,
     P_LARGE_FONT, P_GC_MARK, P_GC_WALK, P_GC_END, P_GC_PLAIN,

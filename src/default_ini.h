@@ -55,10 +55,6 @@ EvenFrames=1
 VSync=0
 
 ; --- Controles / Controls ---
-; PT: Tira o quadro que o jogo deixa na fila entre o comando e a imagem, enquanto o PC tiver folga
-; EN: Removes the frame that the game keeps waiting between the controls and the picture, while
-;     the PC has time to spare
-LowLatency=1
 ; PT: Desliga a suavizacao do mouse, que atrasa a camera. A sensibilidade nao muda
 ; EN: Turns off mouse smoothing, which delays the camera. The sensitivity stays the same
 DirectMouse=1

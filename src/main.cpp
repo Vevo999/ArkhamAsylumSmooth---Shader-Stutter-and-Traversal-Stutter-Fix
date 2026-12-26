@@ -22,7 +22,6 @@
 #include "sampler.h"
 #include "limiter.h"
 #include "loadslice.h"
-#include "framelag.h"
 #include "subtitles.h"
 #include "threads.h"
 #include "stats.h"
@@ -179,7 +178,6 @@ static void LoadRenderer() {
     if (use) {
         Precompile();
         if (!g_cfg.asyncPipelines) AppendDxvkOption(L"dxvk.enableAsyncPipelines = False");
-        if (g_cfg.lowLatency) AppendDxvkOption(L"d3d9.maxFrameLatency = 1");
         // DXVK forbids this by itself, and then G-Sync set for full screen only does not work. With
         // the borderless window it has to stay forbidden: the driver would take a window that
         // covers the monitor for exclusive full screen, with its slow Alt+Tab.
@@ -571,7 +569,7 @@ static void Start(HMODULE self) {
     // In a folder that only the administrator can change, the log goes to the state folder.
     std::wstring logDir = StateDir(g_dir) == g_dir + kHelperDir ? g_dir : StateDir(g_dir);
     StatsInit(logDir + L"ArkhamSmooth.log", GetCurrentThreadId(), g_cfg.log);
-    LogLine("ArkhamSmooth para Arkham Asylum 0.3.6 FpsCap=%u VrrMargin=%u LowLatency=%d VSync=%d SubtitleScale=%u LoadSliceUs=%u FastEvents=%d GcThreads=%u Prefetch=%d MemoryCache=%dMB", g_cfg.fpsCap, g_cfg.vrrMargin, g_cfg.lowLatency, g_cfg.vsync, g_cfg.subtitleScale, g_cfg.loadSliceUs, g_cfg.fastEvents, g_cfg.gcThreads, g_cfg.prefetch, g_cfg.memoryCache ? g_cfg.memoryCacheMB : 0);
+    LogLine("ArkhamSmooth para Arkham Asylum 0.3.7 FpsCap=%u VrrMargin=%u VSync=%d SubtitleScale=%u LoadSliceUs=%u FastEvents=%d GcThreads=%u Prefetch=%d MemoryCache=%dMB", g_cfg.fpsCap, g_cfg.vrrMargin, g_cfg.vsync, g_cfg.subtitleScale, g_cfg.loadSliceUs, g_cfg.fastEvents, g_cfg.gcThreads, g_cfg.prefetch, g_cfg.memoryCache ? g_cfg.memoryCacheMB : 0);
 
     if (OnWine()) LogLine("sistema: Wine ou Proton");
 
@@ -621,7 +619,6 @@ static void Start(HMODULE self) {
     DistanceInit(g_cfg.drawDistance, g_cfg.lodDistance);
     if (g_cfg.clothCache) ClothCacheInit(StateDir(g_dir) + L"tecidos.bin", g_cfg.clothAhead ? g_dir + kHelperDir + g_exeName : L"");
     GcThreadsInit((int)std::min(g_cfg.gcThreads, 8u));
-    FrameLagInit(g_cfg.lowLatency && g_cfg.fpsCap);
     if (g_cfg.affinityFix) PreferCacheGroup(g_cfg.ownCores);
     // Under Wine, stopping a thread to look at it costs several calls to another process,
     // and at 60 fps the sampler would do that in every frame.
