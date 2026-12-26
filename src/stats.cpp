@@ -5,6 +5,7 @@
 #include "sampler.h"
 #include "limiter.h"
 #include "loadslice.h"
+#include "framelag.h"
 #include "subtitles.h"
 #include "gcthreads.h"
 #include "clothcache.h"
@@ -60,6 +61,7 @@ void Report(const char* label, const LONG* h, LONG hitches) {
     FastEventReport();
     LimiterReport();
     LoadSliceReport();
+    FrameLagReport();
     SubtitlesReport();
     GcThreadsReport();
     ClothCacheReport();

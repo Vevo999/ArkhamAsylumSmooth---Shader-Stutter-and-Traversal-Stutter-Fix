@@ -1,6 +1,8 @@
 #include "limiter.h"
 #include "config.h"
+#include "framelag.h"
 #include "gamecode.h"
+#include "smoothtest.h"
 #include "stats.h"
 #include <algorithm>
 #include <cmath>
@@ -266,6 +268,7 @@ void LimiterWait() {
         g_videoRounds++;
         return;
     }
+    FrameLagFrame(now - g_lastStart, interval);
     CountSecond(now - g_lastStart, now, interval);
     LONGLONG target = g_lastStart + interval;
     if (target <= now) { g_lastStart = now; return; }
@@ -307,21 +310,23 @@ void LimiterPoll() {
         EnumDisplaySettingsW(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm) && dm.dmDisplayFrequency > 1)
         hz = dm.dmDisplayFrequency;
     const bool synced = g_synced != 0;
-    const double fps = LimiterFps(g_cap, g_margin, hz, synced);
-    LONG interval = (LONG)(g_freq / fps);
+    const SmoothMode test = SmoothTestMode();
+    const double fps = test == SMOOTH_120 ? 120 : LimiterFps(g_cap, g_margin, hz, synced);
+    LONG interval = test == SMOOTH_NO_CAP ? 0 : (LONG)(g_freq / fps);
     if (interval != lastInterval || hz != lastHz) {
         lastInterval = interval; lastHz = hz;
         InterlockedExchange(&g_interval, interval);
         // The pacer may hold a frame for 30% of the interval. At 60 fps that is 5 ms of
         // delay in the controls, for a difference that is hard to see there.
-        if (g_pacer) g_pacer(!synced && interval <= g_freq / 115 ? 3 : 0, interval, nullptr);
-        LogLine("limite de fps: %.0f (monitor em %lu Hz%s)", fps, hz, synced ? ", VSync ligado" : "");
+        if (g_pacer) g_pacer(!synced && interval <= g_freq / 115 ? 3 : 0, interval ? interval : g_freq / 1000, nullptr);
+        if (interval) LogLine("limite de fps: %.0f (monitor em %lu Hz%s)", fps, hz, synced ? ", VSync ligado" : "");
     }
     if (g_pacer) {
         PacerStats s = {sizeof(s), 0, 0, 0, 0, 0, 0, 0};
         g_pacer(2, 0, &s);
         g_stats = s;
     }
+    SmoothTestTick(g_window, g_stats.presents, g_stats.uneven);
 }
 
 void LimiterReport() {

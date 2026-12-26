@@ -22,6 +22,8 @@
 #include "sampler.h"
 #include "limiter.h"
 #include "loadslice.h"
+#include "framelag.h"
+#include "smoothtest.h"
 #include "subtitles.h"
 #include "threads.h"
 #include "stats.h"
@@ -45,7 +47,9 @@ extern "C" {
 HRESULT WINAPI Proxy_DirectInput8Create(HINSTANCE a, DWORD b, REFIID c, LPVOID* d, LPUNKNOWN e) {
     typedef HRESULT(WINAPI * Fn)(HINSTANCE, DWORD, REFIID, LPVOID*, LPUNKNOWN);
     Fn f = (Fn)(void*)RealDInput("DirectInput8Create");
-    return f ? f(a, b, c, d, e) : E_FAIL;
+    HRESULT r = f ? f(a, b, c, d, e) : E_FAIL;
+    if (SUCCEEDED(r) && d && *d) SmoothTestDirectInput(*d);
+    return r;
 }
 HRESULT WINAPI Proxy_DllCanUnloadNow() { return S_FALSE; }
 HRESULT WINAPI Proxy_DllGetClassObject(REFCLSID a, REFIID b, LPVOID* c) {
@@ -178,6 +182,7 @@ static void LoadRenderer() {
     if (use) {
         Precompile();
         if (!g_cfg.asyncPipelines) AppendDxvkOption(L"dxvk.enableAsyncPipelines = False");
+        if (g_cfg.lowLatency) AppendDxvkOption(L"d3d9.maxFrameLatency = 1");
         // DXVK forbids this by itself, and then G-Sync set for full screen only does not work. With
         // the borderless window it has to stay forbidden: the driver would take a window that
         // covers the monitor for exclusive full screen, with its slow Alt+Tab.
@@ -472,6 +477,7 @@ static BOOL WINAPI Hook_PeekMessageW(MSG* m, HWND w, UINT lo, UINT hi, UINT remo
         DistanceInstall();
         // Waiting first lets this frame see the input that arrives meanwhile.
         LimiterWait();
+        SmoothTestFrame();
     } else if (LimiterSkip(look)) {
         return FALSE;
     }
@@ -569,7 +575,7 @@ static void Start(HMODULE self) {
     // In a folder that only the administrator can change, the log goes to the state folder.
     std::wstring logDir = StateDir(g_dir) == g_dir + kHelperDir ? g_dir : StateDir(g_dir);
     StatsInit(logDir + L"ArkhamSmooth.log", GetCurrentThreadId(), g_cfg.log);
-    LogLine("ArkhamSmooth para Arkham Asylum 0.3.7 FpsCap=%u VrrMargin=%u VSync=%d SubtitleScale=%u LoadSliceUs=%u FastEvents=%d GcThreads=%u Prefetch=%d MemoryCache=%dMB", g_cfg.fpsCap, g_cfg.vrrMargin, g_cfg.vsync, g_cfg.subtitleScale, g_cfg.loadSliceUs, g_cfg.fastEvents, g_cfg.gcThreads, g_cfg.prefetch, g_cfg.memoryCache ? g_cfg.memoryCacheMB : 0);
+    LogLine("ArkhamSmooth para Arkham Asylum 0.3.8 FpsCap=%u VrrMargin=%u LowLatency=%d VSync=%d SubtitleScale=%u LoadSliceUs=%u FastEvents=%d GcThreads=%u Prefetch=%d MemoryCache=%dMB", g_cfg.fpsCap, g_cfg.vrrMargin, g_cfg.lowLatency, g_cfg.vsync, g_cfg.subtitleScale, g_cfg.loadSliceUs, g_cfg.fastEvents, g_cfg.gcThreads, g_cfg.prefetch, g_cfg.memoryCache ? g_cfg.memoryCacheMB : 0);
 
     if (OnWine()) LogLine("sistema: Wine ou Proton");
 
@@ -614,6 +620,8 @@ static void Start(HMODULE self) {
     PatchImport("USER32.dll", "PeekMessageW", 0, (void*)&Hook_PeekMessageW);
     DisableTimerThrottling();
     LoadSliceInit(g_cfg.loadSliceUs);
+    FrameLagInit(g_cfg.lowLatency && g_cfg.fpsCap);
+    SmoothTestInit(g_cfg.smoothTest && g_cfg.fpsCap);
     SubtitlesInit(g_cfg.subtitleScale);
     UnloadInit(g_cfg.unloadSliceUs);
     DistanceInit(g_cfg.drawDistance, g_cfg.lodDistance);

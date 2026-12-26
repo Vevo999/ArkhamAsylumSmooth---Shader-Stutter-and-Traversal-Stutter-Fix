@@ -55,6 +55,10 @@ EvenFrames=1
 VSync=0
 
 ; --- Controles / Controls ---
+; PT: Tira o quadro que o jogo deixa na fila entre o comando e a imagem, enquanto o PC tiver folga
+; EN: Removes the frame that the game keeps waiting between the controls and the picture, while
+;     the PC has time to spare
+LowLatency=1
 ; PT: Desliga a suavizacao do mouse, que atrasa a camera. A sensibilidade nao muda
 ; EN: Turns off mouse smoothing, which delays the camera. The sensitivity stays the same
 DirectMouse=1
@@ -119,6 +123,11 @@ OwnCores=0
 ; PT: Grava ArkhamSmooth.log com os engasgos e a causa provavel de cada um
 ; EN: Writes ArkhamSmooth.log with each stutter and its probable cause
 Log=1
+; PT: Teste para quando a imagem nao parece fluida. Com 1, a tecla F9 troca o limite de fps durante
+;     o jogo (1 bipe = normal, 2 = sem o nosso limite, 3 = 120) e o registro guarda as medidas
+; EN: A test for a picture that does not feel smooth. With 1, the F9 key changes the fps limit while
+;     you play (1 beep = normal, 2 = without our limit, 3 = 120) and the log keeps the measures
+SmoothTest=0
 
 ; PT: Tudo abaixo substitui valores do BmEngine.ini na memoria. Resolucao, MSAA, sombras, PhysX e as
 ;     demais opcoes graficas continuam no Advanced Launcher.

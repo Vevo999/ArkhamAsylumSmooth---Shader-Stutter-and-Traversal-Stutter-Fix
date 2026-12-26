@@ -115,6 +115,8 @@ Config ParseConfig(const std::string& text) {
         else if (IEquals(k, "ExclusiveFullscreen")) c.exclusiveFullscreen = n != 0;
         else if (IEquals(k, "BorderlessWindow")) c.borderlessWindow = n != 0;
         else if (IEquals(k, "EvenFrames")) c.evenFrames = n != 0;
+        else if (IEquals(k, "LowLatency")) c.lowLatency = n != 0;
+        else if (IEquals(k, "SmoothTest")) c.smoothTest = n != 0;
         else if (IEquals(k, "DirectMouse")) c.directMouse = n != 0;
         else if (IEquals(k, "OwnCores")) c.ownCores = n != 0;
         else if (IEquals(k, "UnloadSliceUs")) c.unloadSliceUs = n ? (n < 200 ? 200 : n) : 0;

@@ -36,6 +36,13 @@ void LogPanel(QueryFn query) {
     if (!result) result = get(session, profile, 0x1194F158, &s);      // VRR_MODE
     if (result) LogLine("G-Sync no Painel NVIDIA: valor padrao ou nao lido (%d)", result);
     else LogLine("G-Sync no Painel NVIDIA: %s", s.current.value == 2 ? "janela e tela cheia" : s.current.value == 1 ? "SO tela cheia, falta marcar a janela" : "desligado");
+    // How the driver shows a Vulkan window: by itself, or through DXGI as DirectX games do.
+    if (profile) {
+        s.version = sizeof(Setting) | 1 << 16;
+        const int method = get(session, profile, 0x20D690F8, &s);
+        if (method) LogLine("metodo do Vulkan no Painel NVIDIA: valor padrao ou nao lido (%d)", method);
+        else LogLine("metodo do Vulkan no Painel NVIDIA: %lu (0 = nativo, 1 = DXGI, 2 = automatico)", s.current.value);
+    }
     close(session);
 }
 
