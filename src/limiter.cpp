@@ -1,6 +1,7 @@
 #include "limiter.h"
 #include "config.h"
 #include "framelag.h"
+#include "frameparts.h"
 #include "gamecode.h"
 #include "smoothtest.h"
 #include "stats.h"
@@ -16,7 +17,14 @@
 namespace {
 LONGLONG g_freq = 1;
 unsigned g_cap, g_margin;
-volatile LONG g_interval;                // in ticks, 0 = no limit
+volatile LONG g_interval;                // in ticks, 0 = no limit of ours
+// Without a limit of ours: how long a frame takes with the limit that the game was given, or, when
+// it has none, how long the last frames took.
+volatile LONG g_launcher;                // in ticks, from the settings that the game reads
+volatile LONG g_measured;
+const LONG kLongFrame = 20;              // a twentieth of a second: a loading screen or a pause
+LONG g_gameWaits, g_gameSkips;
+double g_gameWaited;
 volatile LONG g_presents;
 HWND volatile g_window;
 volatile LONG g_synced;                  // the last frame waited for the monitor
@@ -47,6 +55,7 @@ int g_siteCount, g_best;
 LONG g_siteSince;
 bool g_emptying;                         // the last call of the main loop returned a message
 LONGLONG g_lastCall, g_lastStart, g_waited;
+LONGLONG g_frameStart;                   // when the wait before this frame ended
 bool g_lastWasMain;                      // the main loop started the last frame
 LONG g_startPresents, g_accepted, g_missed, g_onTime, g_skipped;
 LONGLONG g_errorSum, g_errorMax;         // how far past its target each wait ended
@@ -118,8 +127,7 @@ void LimiterInit(unsigned fpsCap, unsigned vrrMargin) {
     LARGE_INTEGER f; QueryPerformanceFrequency(&f);
     g_freq = f.QuadPart;
     g_cap = fpsCap; g_margin = vrrMargin;
-    if (!g_cap) return;
-    g_interval = (LONG)(g_freq / LimiterFps(g_cap, g_margin, 0, false));   // until the monitor is known
+    if (g_cap) g_interval = (LONG)(g_freq / LimiterFps(g_cap, g_margin, 0, false));   // until the monitor is known
     // Windows 10 1803 and later. The timer usually wakes within half a millisecond, but
     // under load it can take more than one, so the last two are spent looking at the clock.
     g_timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
@@ -184,6 +192,37 @@ QueueLook LimiterLook(const void* returnAddress, const void* const* stack) {
 // The game has a limit of its own right after this place, which sleeps with Sleep(0) until its
 // time has come. It is off in the settings that the game reads, but it was seen waiting during
 // loading screens. comiss wait, 0; jbe <past the wait>: always past it.
+// With FpsCap=0 it is the only limit, so it stays, and this is told how long it is about to wait.
+static float __cdecl GameLimitWait(float seconds) {
+    const LONGLONG now = Now();
+    if (!(seconds > 0)) seconds = 0;
+    if (LimiterLoadingVideo()) { g_gameSkips++; seconds = 0; }   // see LimiterWait
+    if (seconds > 0.0002f) { g_gameWaits++; g_gameWaited += seconds; }
+    // The next frame begins when this wait is over.
+    g_frameStart = now + (LONGLONG)(seconds * g_freq);
+    return seconds;
+}
+
+// Stands in for movss xmm0, [esp+10h], and puts the answer in the same place, as the loop that
+// waits reads it again. Only xmm0 and the registers that a function may change are touched.
+extern "C" __attribute__((used, force_align_arg_pointer)) float __cdecl GameLimitWaitC(float seconds) { return GameLimitWait(seconds); }
+extern "C" __attribute__((naked, used)) void GameLimitEntry() {
+    __asm__("pushl 0x14(%esp)\n call _GameLimitWaitC\n add $4, %esp\n fstps 0x14(%esp)\n movss 0x14(%esp), %xmm0\n ret");
+}
+
+static void WatchGameLimit() {
+    const DWORD place = PlaceOf(P_GAME_LIMIT);
+    static const BYTE kLoad[] = {0xF3, 0x0F, 0x10, 0x44, 0x24, 0x10};
+    if (place && CodeIs(place, kLoad, 6)) {
+        BYTE code[8];
+        memcpy(code, GameBase() + place, 8);
+        const DWORD distance = (DWORD)(ULONG_PTR)&GameLimitEntry - (DWORD)(ULONG_PTR)(GameBase() + place + 5);
+        code[0] = 0xE8; memcpy(code + 1, &distance, 4); code[5] = 0x90;
+        if (WriteCode8(place, code)) { LogLine("limite de fps: o do proprio jogo, com o valor do launcher"); return; }
+    }
+    LogLine("limite de fps: o do proprio jogo; ele tem outro codigo ali");
+}
+
 static void TurnOffGameLimit() {
     const DWORD place = PlaceOf(P_GAME_LIMIT);
     if (place) {
@@ -222,8 +261,7 @@ bool LimiterFrame(const QueueLook& look) {
     g_startPresents = presents;
     g_accepted++;
     InterlockedIncrement(&g_rounds);
-    if (g_accepted == 1 && g_cap) TurnOffGameLimit();
-    if (!g_interval) g_lastStart = now;
+    if (g_accepted == 1) { if (g_cap) TurnOffGameLimit(); else WatchGameLimit(); }
     return true;
 }
 
@@ -258,8 +296,22 @@ static void CountSecond(LONGLONG length, LONGLONG now, LONG interval) {
 
 void LimiterWait() {
     LONG interval = g_interval;
-    if (!interval) return;
     LONGLONG now = Now();
+    static LONGLONG before;
+    if (before && now - before < g_freq / kLongFrame && !LimiterLoadingVideo()) {
+        const LONG length = (LONG)(now - before), last = g_measured;
+        g_measured = last ? last + (length - last) / 32 : length;
+    }
+    before = now;
+    const LONGLONG began = g_frameStart ? g_frameStart : now;
+    PartsEnd(began, now, LimiterPace());
+    struct Start { ~Start() { g_frameStart = Now(); } } start;
+    if (!interval && !LimiterLoadingVideo()) {
+        FrameLagFrame(now - began, LimiterPace());
+        if (g_launcher) CountSecond(now - began, now, g_launcher);
+        g_lastStart = now;
+        return;
+    }
     if (LimiterLoadingVideo()) {
         // Nobody sees these rounds, and waiting in them makes the loading longer. Two
         // milliseconds keep the game's time steps in the range it knows.
@@ -283,6 +335,16 @@ void LimiterWait() {
     if (end - target > g_freq / 10000) g_errorBig++;
     // A wait that ran over does not shorten the next frame.
     g_lastStart = end - target > g_freq / 10000 ? end : target;
+}
+
+LONG LimiterPace() {
+    // A test with F9 turns the limit of ours off for a while; then only the measure counts.
+    return g_interval ? g_interval : g_cap ? g_measured : std::max(g_launcher, g_measured);
+}
+
+void LimiterGameSetting(double fps) {
+    LARGE_INTEGER f; QueryPerformanceFrequency(&f);
+    g_launcher = fps >= 1 ? (LONG)(f.QuadPart / fps) : 0;
 }
 
 LONG LimiterSlowSeconds() { return g_slowSeconds; }
@@ -335,6 +397,7 @@ void LimiterReport() {
     if (!g_accepted) return;
     LogLine("limitador: %ld quadros de %ld exibidos, %ld no ritmo do limite, espera media %.1f ms, %ld segundos abaixo do limite, %ld fora do laco principal, %ld consultas repetidas evitadas",
             g_accepted, g_presents, g_onTime, g_onTime ? g_waited * 1000.0 / g_freq / g_onTime : 0, g_slowSeconds, g_missed, g_skipped);
+    if (!g_cap) LogLine("limite do launcher: o jogo esperou em %ld quadros, %.1f ms em media; %ld esperas puladas em telas de carregamento", g_gameWaits, g_gameWaits ? g_gameWaited * 1000 / g_gameWaits : 0, g_gameSkips);
     if (g_videoRounds) LogLine("voltas do jogo sem espera em telas de carregamento: %ld", g_videoRounds);
     if (g_onTime)
         LogLine("precisao do limite: erro medio %.4f ms, maior %.3f ms, %ld de %ld esperas com mais de 0,1 ms",

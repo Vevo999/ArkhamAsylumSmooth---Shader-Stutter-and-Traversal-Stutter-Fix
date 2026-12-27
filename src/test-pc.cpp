@@ -1,5 +1,5 @@
 // The rules that adapt to the PC: monitor, processor, video memory, text files.
-// i686-w64-mingw32-g++ -std=c++17 -O2 -msse2 -static -o test-pc.exe test-pc.cpp config.cpp limiter.cpp loadslice.cpp framelag.cpp smoothtest.cpp subtitles.cpp gamecode.cpp
+// i686-w64-mingw32-g++ -std=c++17 -O2 -msse2 -static -o test-pc.exe test-pc.cpp config.cpp limiter.cpp loadslice.cpp framelag.cpp smoothtest.cpp subtitles.cpp gamecode.cpp frameparts.cpp
 #include "config.h"
 #include "subtitles.h"
 #include "gamecode.h"
@@ -9,6 +9,7 @@
 #include "distance.h"
 #include "vrr.h"
 #include "loadslice.h"
+#include "frameparts.h"
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -88,6 +89,9 @@ int main() {
     CHECK(DecodeText(t, f)); EncodeText(t, f); CHECK(t == before);
     t = "\xE9t\xE9=1\r\n";                                // ANSI
     CHECK(DecodeText(t, f) && f == TEXT_PLAIN && t.size() == 7);
+    // What is left in a frame goes to the loading of areas, and never less than the game's own share.
+    CHECK(PartsBudgetFor(2000, 4386, 2200, 0) == 1786 && PartsBudgetFor(2000, 4386, 1000, 0) == 2000 && PartsBudgetFor(2000, 4386, 4300, 0) == 1315);
+    CHECK(PartsBudgetFor(2000, 4386, 2200, 1700) == 657 && PartsBudgetFor(5000, 16667, 3000, 0) == 5000 && PartsBudgetFor(2000, 0, 3000, 0) == 2000);
     puts(bad ? "wrong" : "ok");
     return bad;
 }

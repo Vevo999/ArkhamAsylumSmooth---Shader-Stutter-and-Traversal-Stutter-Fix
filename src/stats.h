@@ -5,6 +5,7 @@
 enum StatKind { ST_READ_MAIN, ST_READ_RENDER, ST_READ_OTHER, ST_OPEN, ST_TEXTURE, ST_BUFFER, ST_SHADER, ST_MEMORY, ST_SIGNAL, ST_COUNT };
 
 void StatsInit(const std::wstring& logPath, DWORD mainThread, bool enabled);
+void StatsDetail(bool on);                // logs every small stutter
 void LogLine(const char* fmt, ...);
 void StatAdd(StatKind k, LONGLONG ticks, DWORD bytes = 0);
 StatKind ReadKindForThread();

@@ -1,4 +1,4 @@
-ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.9
+ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.11
 ==========================================================
 (English below)
 
@@ -16,17 +16,25 @@ de onde parou.
 
 SERVE PARA O MEU PC?
 A DLL olha o PC e se ajusta sozinha:
-- Monitor: o limite de fps fica 5% abaixo dos Hz do monitor em que o jogo esta.
-  60 Hz = 57, 75 = 71, 120 = 114, 144 = 136, 165 = 156, 180 = 171, 240 = 228, 360 = 342.
+- Limite de fps: vale o que voce escolheu no launcher. Para G-Sync ou FreeSync, escolha la um valor
+  um pouco abaixo dos Hz do monitor.
 - Placa de video: com um driver Vulkan recente (NVIDIA, AMD ou Intel) usa o DXVK. Sem ele, usa o
   DirectX do Windows; nesse caso a preparacao dos shaders nao funciona, o resto sim.
 - Memoria: a area para texturas diminui em placas ou PCs com pouca memoria.
 - Outra versao do executavel (GOG, Epic): os pontos do codigo sao procurados. O que nao for
   encontrado fica desligado, sem impedir o jogo de abrir.
 Linux e Steam Deck: opcao de inicializacao WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-As versoes ate a 0.3.8 foram jogadas em um unico PC, com Windows. A 0.3.9 so foi
+As versoes ate a 0.3.10 foram jogadas em um unico PC, com Windows. A 0.3.11 so foi
 testada em simulador, com um programa no lugar do jogo. Veja
 ArkhamSmooth.log se algo falhar.
+
+NOVO NA 0.3.11
+- Sem limite de fps nosso (FpsCap=0): vale o do launcher, com o limitador do proprio jogo. Copie
+  tambem o ArkhamSmooth.ini novo, porque o antigo tem FpsCap=1000. Quem preferir o nosso limite,
+  5% abaixo dos Hz do monitor, usa FpsCap=1000.
+- Areas novas entram no mundo um objeto por vez, e os objetos da area que ficou para tras vao
+  embora em varios quadros (SpreadPurge=1), para diminuir os engasgos ao andar pelo mapa.
+- HitchDetail=1 guarda no ArkhamSmooth.log a causa dos engasgos pequenos.
 
 NOVO NA 0.3.9
 - O limite de fps nao para mais em 200: fica so a regra de 5% abaixo dos Hz de cada monitor. No PC
@@ -91,9 +99,9 @@ NOVO NA 0.2.0
 
 ADVANCED LAUNCHER
 Resolucao, MSAA, sombras, PhysX e as demais opcoes continuam no launcher. Estas passam a ser
-decididas no ArkhamSmooth.ini: limite de fps, VSync, suavizacao do mouse, memoria para texturas
-e distancia das marcas e destrocos. O limite de fps escolhido no launcher e ignorado: vale o do
-ArkhamSmooth. Para um limite menor, mude FpsCap.
+decididas no ArkhamSmooth.ini: VSync, suavizacao do mouse, memoria para texturas
+e distancia das marcas e destrocos. O limite de fps e o do launcher, a nao ser que voce
+ponha outro numero em FpsCap.
 
 SE ALGO DER ERRADO (no ArkhamSmooth.ini)
 - Um objeto pisca ao aparecer:      AsyncPipelines=0
@@ -131,17 +139,25 @@ comes back only after a video driver update. If interrupted, it goes on from whe
 
 DOES IT FIT MY PC?
 The DLL looks at the PC and adapts:
-- Monitor: the fps cap is 5% below the refresh rate of the monitor the game is on:
-  57 at 60 Hz, 136 at 144 Hz, 228 at 240 Hz.
+- Fps cap: the one you chose in the launcher. For G-Sync or FreeSync, choose a value there that is
+  a little below the refresh rate of your monitor.
 - Video card: with a recent Vulkan driver (NVIDIA, AMD or Intel) it uses DXVK. Otherwise it uses
   the DirectX of Windows; then shaders are not prepared, and the rest works.
 - Memory: less memory for textures on video cards or PCs with little of it.
 - Another version of the exe (GOG, Epic): the places in the code are searched for. What is not
   found stays off, and the game still opens.
 Linux and Steam Deck: launch option WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-Versions up to 0.3.8 were played on a single PC, with Windows. 0.3.9 was only tested in
+Versions up to 0.3.10 were played on a single PC, with Windows. 0.3.11 was only tested in
 a simulator, with a small program in place of the game. See
 ArkhamSmooth.log if something fails.
+
+NEW IN 0.3.11
+- No fps cap of ours (FpsCap=0): the launcher's counts, with the game's own limiter. Copy the new
+  ArkhamSmooth.ini too, because the old one has FpsCap=1000. If you prefer our cap, 5% below the
+  refresh rate of the monitor, use FpsCap=1000.
+- New areas enter the world one object at a time, and the objects of an area that was left behind
+  go away over several frames (SpreadPurge=1), to reduce the stutter of moving through the map.
+- HitchDetail=1 keeps the cause of small stutters in ArkhamSmooth.log.
 
 NEW IN 0.3.9
 - The fps limit no longer stops at 200: only the rule of 5% below the refresh rate of each monitor
@@ -205,9 +221,8 @@ NEW IN 0.2.0
 
 ADVANCED LAUNCHER
 Resolution, MSAA, shadows, PhysX and the other options stay in the launcher. ArkhamSmooth.ini
-decides these: fps cap, VSync, mouse smoothing, texture memory and the distance of marks and
-debris. The fps cap set in the launcher is ignored: the one of ArkhamSmooth counts. For a lower
-cap, change FpsCap.
+decides these: VSync, mouse smoothing, texture memory and the distance of marks and
+debris. The fps cap is the one of the launcher, unless you put another number in FpsCap.
 
 IF SOMETHING GOES WRONG (in ArkhamSmooth.ini)
 - An object flickers when it appears: AsyncPipelines=0

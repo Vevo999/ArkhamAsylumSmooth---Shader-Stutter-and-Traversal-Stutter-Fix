@@ -1,4 +1,5 @@
 #include "gcthreads.h"
+#include "frameparts.h"
 #include "gamecode.h"
 #include "gcmark.h"
 #include "stats.h"
@@ -46,6 +47,7 @@ extern "C" void __cdecl GcWalkFromGame(char* frame) {
     const LONGLONG t0 = Now();
     GcMarkWalk(g_game, found, &s);
     g_oursNow = Now() - t0;
+    PartAdd(PART_CLEAN, g_oursNow);
     g_ours += g_oursNow; g_oursMost = std::max(g_oursMost, g_oursNow);
     for (int i = 0; i < 8; i++) g_walked[i] += s.walked[i];
     g_virtuals += s.virtuals;

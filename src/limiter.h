@@ -29,6 +29,8 @@ bool LimiterSkip(const QueueLook& look);        // the queue was empty a moment 
 bool LimiterFrame(const QueueLook& look);     // before the game looks for a message; true when a frame starts here
 void LimiterResult(const QueueLook& look, bool message);
 void LimiterWait();                      // waits until that frame may start
+LONG LimiterPace();                      // of the frames, in ticks of the clock; without a limit, the usual one
+void LimiterGameSetting(double fps);     // the launcher's limit, 0 = none
 LONG LimiterSlowSeconds();               // seconds that did not hold the limit
 void LimiterPoll();                      // follows the monitor; worker thread only
 void LimiterReport();

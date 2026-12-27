@@ -4,6 +4,8 @@
 #include "memcache.h"
 #include "sampler.h"
 #include "limiter.h"
+#include "frameparts.h"
+#include "purge.h"
 #include "loadslice.h"
 #include "framelag.h"
 #include "subtitles.h"
@@ -21,6 +23,7 @@ Counter g_c[ST_COUNT];
 bool g_on;
 bool g_exiting;
 LONG g_small;
+bool g_detail;
 HANDLE g_file = INVALID_HANDLE_VALUE;
 CRITICAL_SECTION g_cs;
 std::string g_pending;
@@ -66,6 +69,8 @@ void Report(const char* label, const LONG* h, LONG hitches) {
     GcThreadsReport();
     ClothCacheReport();
     UnloadReport();
+    PurgeReport();
+    PartsReport();
 }
 }
 
@@ -82,6 +87,8 @@ void StatsInit(const std::wstring& path, DWORD mainThread, bool enabled) {
     }
     g_on = g_file != INVALID_HANDLE_VALUE;
 }
+
+void StatsDetail(bool on) { g_detail = on; }
 
 void LogLine(const char* fmt, ...) {
     if (!g_on) return;
@@ -147,6 +154,18 @@ void StatsPresent(LONGLONG ps, LONGLONG pe) {
     bool logSmall = small && Ms(pe - lastSmall) > 1000;
     if (logSmall) lastSmall = pe;
     SamplerFrameEnd(g_render, hitch || logSmall);
+    // At a high frame rate a picture that stays for half a frame more is already seen.
+    const LONGLONG interval = LimiterPace();
+    static LONGLONG lastDetail;
+    if (interval && ms <= 1000 && pe - prev > interval * 3 / 2) {
+        char parts[600];
+        PartsLate(prev - interval, pe, interval, parts, sizeof(parts));
+        if (g_detail && Ms(pe - lastDetail) > 200) {
+            lastDetail = pe;
+            LogLine("engasgo pequeno no quadro %ld: %.1fms, jogo%s", frame, ms, parts);
+            SamplerLate(prev - interval, pe);
+        }
+    }
     if (logSmall) LogLine("tranco curto no quadro %ld: %.1fms (media %.1fms)", frame, ms, g_avg);
     if (ms > 1000) { LogLine("carregamento: %.0fms", ms); return; }
     int b = (int)(ms * 10); if (b >= kBuckets) b = kBuckets - 1;

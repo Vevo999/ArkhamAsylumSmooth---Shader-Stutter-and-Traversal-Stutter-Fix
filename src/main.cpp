@@ -11,6 +11,7 @@
 #include "default_ini.h"
 #include "clothcache.h"
 #include "unload.h"
+#include "purge.h"
 #include "distance.h"
 #include "vrr.h"
 #include "borderless.h"
@@ -229,6 +230,14 @@ static HANDLE OpenPatchedIni(const wchar_t* path, DWORD access, DWORD share) {
         return INVALID_HANDLE_VALUE;
     }
     std::string patched = PatchIni(text, input ? g_cfg.inputOverrides : g_cfg.overrides, user || input, g_cfg.fpsCap != 0);
+    if (user) {
+        // What the launcher chose, for the log and for the parts that need to know the limit.
+        const std::string smooth = IniValue(text, "bSmoothFrameRate"), most = IniValue(text, "MaxSmoothedFrameRate");
+        LimiterGameSetting(!smooth.empty() && (smooth[0] == 'T' || smooth[0] == 't' || smooth[0] == '1') ? atof(most.c_str()) : 0);
+        static std::string last;
+        const std::string now = "launcher: bSmoothFrameRate=" + smooth + " MaxSmoothedFrameRate=" + most + " PhysXLevel=" + IniValue(text, "PhysXLevel") + " bPhysXuseGRB=" + IniValue(text, "bPhysXuseGRB");
+        if (now != last) { last = now; LogLine("%s", now.c_str()); }
+    }
     EncodeText(patched, form);
     static volatile LONG seq;
     wchar_t name[80];
@@ -474,9 +483,11 @@ static BOOL WINAPI Hook_PeekMessageW(MSG* m, HWND w, UINT lo, UINT hi, UINT remo
         GcThreadsInstall();
         ClothCacheFrame();
         UnloadInstall();
+        PurgeInstall();
         DistanceInstall();
         // Waiting first lets this frame see the input that arrives meanwhile.
         LimiterWait();
+        LoadSliceStart();
         SmoothTestFrame();
     } else if (LimiterSkip(look)) {
         return FALSE;
@@ -533,7 +544,7 @@ static DWORD WINAPI WorkerThread(void*) {
             static LONG slow;
             SamplerSecond(slow != LimiterSlowSeconds());
             slow = LimiterSlowSeconds();
-            if (n % 60 == 59) SamplerProfileReport();
+            if (n % 60 == 11) SamplerProfileReport();
             if (n % 20 == 19) OpenReport();
         }
         LimiterPoll();
@@ -575,8 +586,9 @@ static void Start(HMODULE self) {
     // In a folder that only the administrator can change, the log goes to the state folder.
     std::wstring logDir = StateDir(g_dir) == g_dir + kHelperDir ? g_dir : StateDir(g_dir);
     StatsInit(logDir + L"ArkhamSmooth.log", GetCurrentThreadId(), g_cfg.log);
-    LogLine("ArkhamSmooth para Arkham Asylum 0.3.9 FpsCap=%u VrrMargin=%u LowLatency=%d VSync=%d SubtitleScale=%u LoadSliceUs=%u FastEvents=%d GcThreads=%u Prefetch=%d MemoryCache=%dMB", g_cfg.fpsCap, g_cfg.vrrMargin, g_cfg.lowLatency, g_cfg.vsync, g_cfg.subtitleScale, g_cfg.loadSliceUs, g_cfg.fastEvents, g_cfg.gcThreads, g_cfg.prefetch, g_cfg.memoryCache ? g_cfg.memoryCacheMB : 0);
+    LogLine("ArkhamSmooth para Arkham Asylum 0.3.11 FpsCap=%u VrrMargin=%u LowLatency=%d VSync=%d SubtitleScale=%u LoadSliceUs=%u FastEvents=%d GcThreads=%u Prefetch=%d MemoryCache=%dMB", g_cfg.fpsCap, g_cfg.vrrMargin, g_cfg.lowLatency, g_cfg.vsync, g_cfg.subtitleScale, g_cfg.loadSliceUs, g_cfg.fastEvents, g_cfg.gcThreads, g_cfg.prefetch, g_cfg.memoryCache ? g_cfg.memoryCacheMB : 0);
 
+    StatsDetail(g_cfg.hitchDetail);
     if (OnWine()) LogLine("sistema: Wine ou Proton");
 
     const char k32[] = "KERNEL32.dll";
@@ -620,17 +632,18 @@ static void Start(HMODULE self) {
     PatchImport("USER32.dll", "PeekMessageW", 0, (void*)&Hook_PeekMessageW);
     DisableTimerThrottling();
     LoadSliceInit(g_cfg.loadSliceUs);
-    FrameLagInit(g_cfg.lowLatency && g_cfg.fpsCap);
+    FrameLagInit(g_cfg.lowLatency);
     SmoothTestInit(g_cfg.smoothTest && g_cfg.fpsCap);
     SubtitlesInit(g_cfg.subtitleScale);
     UnloadInit(g_cfg.unloadSliceUs);
+    PurgeInit(g_cfg.spreadPurge);
     DistanceInit(g_cfg.drawDistance, g_cfg.lodDistance);
     if (g_cfg.clothCache) ClothCacheInit(StateDir(g_dir) + L"tecidos.bin", g_cfg.clothAhead ? g_dir + kHelperDir + g_exeName : L"");
     GcThreadsInit((int)std::min(g_cfg.gcThreads, 8u));
     if (g_cfg.affinityFix) PreferCacheGroup(g_cfg.ownCores);
     // Under Wine, stopping a thread to look at it costs several calls to another process,
     // and at 60 fps the sampler would do that in every frame.
-    if (g_cfg.log && !OnWine()) SamplerStart(GetCurrentThreadId(), false);
+    if (g_cfg.log && (!OnWine() || g_cfg.hitchDetail)) SamplerStart(GetCurrentThreadId(), false, g_cfg.hitchDetail);
     g_stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
     g_worker = CreateThread(nullptr, 256 << 10, WorkerThread, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
     if (g_cfg.prefetch) g_prefetch = CreateThread(nullptr, 256 << 10, PrefetchThread, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);

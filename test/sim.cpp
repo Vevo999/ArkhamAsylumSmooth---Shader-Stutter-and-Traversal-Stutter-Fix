@@ -78,9 +78,36 @@ static void __thiscall F_Remove(char*, char* s) { removed++; *(DWORD*)(s + 0x54)
 static void __thiscall F_Stream(char* world, void*); 
 template <class F> static F SiteOf(DWORD va) { BYTE* p = V(va); int d; memcpy(&d, p + 1, 4); return (F)(p + 5 + d); }
 static void __thiscall F_Stream(char* world, void*) { for (char* s : leaving) if (*(DWORD*)(s + 0x54) & 1) SiteOf<void(__thiscall*)(char*, char*)>(0x9D0EAF)(world, s); }
+// Objects that go: the game's own cleaning, search by name and "begin destroy", over objects of ours.
+namespace go {
+static const int N = 6000; static char* o[N]; static int begunNow, attachedNow, freedAll, wrong; static gc::Array* list;
+static void __thiscall Mark(void*, DWORD, DWORD) { for (int i = 0; i < N; i++) if (i % 6) *(DWORD*)(o[i] + 0xC) |= 2; }
+static void Begin(char* p) { ((void(__thiscall*)(char*))V(0x5D7270))(p); }
+static void __thiscall Resource(char* p) { begunNow++; Begin(p); }
+static void __thiscall Clear(char* p, int) { if (p[0x50]) wrong++; p[0x50] = 1; LONGLONG t = now(); while (now() - t < freq / 200000) {} }
+static void __thiscall Linker(char*, int, int) {}
+static int __thiscall Ready(char*) { return 1; }
+static void __thiscall Finish(char* p) { if (!(*(DWORD*)(p + 8) & 0x8000)) wrong++; *(DWORD*)(p + 8) |= 0x10000; }
+static void* __thiscall Delete(char* p, int) { list->data[*(int*)(p + 4)] = nullptr; freedAll++; *(DWORD*)(p + 0xC) = 0; return p; }
+static void __thiscall Detach(char* p, int) { attachedNow++; p[0x44] &= ~1; }
+static void __thiscall Nothing(void*) {}
+static void __thiscall Clear2(void*, int, int) {}
+}
 static LRESULT CALLBACK Proc(HWND w, UINT m, WPARAM a, LPARAM b) { return DefWindowProcW(w, m, a, b); }
 extern "C" __declspec(dllimport) HRESULT WINAPI DirectInput8Create(HINSTANCE, DWORD, REFIID, void**, IUnknown*);
 void* volatile keep = (void*)&DirectInput8Create;
+// The game's own limit, at 200 fps: the DLL is told about the wait through the changed instruction.
+static LONGLONG limitStart; static int limitWrong;
+__attribute__((target("sse2"), noinline)) static void GameLimit() {
+    if (V(0x15064AB)[0] == 0xE9 || V(0x150649E)[0] != 0xE8) { limitStart = now(); return; }
+    int d; memcpy(&d, V(0x150649F), 4); BYTE* const to = V(0x15064A3) + d;
+    const LONGLONG t = now(); const float ask = std::max(0.f, (float)(1 / 200.0 - (double)(t - limitStart) / freq)); float back = -1, got = -1;
+    __asm__ volatile("mov %%esp, %%edi\n sub $32, %%esp\n and $-8, %%esp\n movss %3, %%xmm0\n movss %%xmm0, 16(%%esp)\n xorps %%xmm0, %%xmm0\n call *%2\n movss %%xmm0, %0\n mov 16(%%esp), %%eax\n mov %%edi, %%esp\n mov %%eax, %1"
+        : "=m"(got), "=m"(back) : "S"(to), "m"(ask) : "eax", "ecx", "edx", "edi", "xmm0", "xmm1", "xmm2", "xmm3", "xmm4", "xmm5", "xmm6", "xmm7", "memory", "cc");
+    if (got != back || (got != ask && got != 0)) limitWrong++;
+    while (now() - t < got * freq) {}
+    limitStart = now();
+}
 int main(int argc, char** argv) {
     setvbuf(stdout, 0, _IONBF, 0);
     LARGE_INTEGER q; QueryPerformanceFrequency(&q); freq = q.QuadPart;
@@ -132,7 +159,7 @@ int main(int argc, char** argv) {
     std::vector<double> gaps; LONGLONG t0 = now(), last = 0; bool stubbed = false;
     auto load = (void(__cdecl*)())V(0x5C7D15);
     // The main loop is known by the place that empties the queue, so there is one for all.
-    struct Main { static __attribute__((noinline)) void Turn(void(__cdecl* p)()) { p(); __asm__ volatile(""); } };
+    struct Main { static __attribute__((noinline)) void Turn(void(__cdecl* p)()) { p(); __asm__ volatile(""); GameLimit(); } };
     while (now() - t0 < seconds * freq) {
         Main::Turn(pump);
         LONGLONG s = now(); if (last && s - t0 > freq * 3) gaps.push_back((s - last) * 1000.0 / freq); last = s;
@@ -150,7 +177,9 @@ int main(int argc, char** argv) {
       printf("memory search: %.2f ms by the game, %.2f ms by the DLL; %d of %d the same\n", before / (kRounds - 3), after / (kRounds - 3), same, kRounds); CHECK(same == kRounds); }
     {
         // A loading screen: its video gives a picture every 33 ms, and the game goes on loading in between.
-        CHECK(V(0x15064AB)[0] == 0xE9 && *(int*)V(0x15064AC) == 0x8B && V(0x15064B0)[0] == 0x90);
+        const bool ours = V(0x15064AB)[0] == 0xE9;
+        printf("limit: %s, %d wrong answers\n", ours ? "of the DLL" : "of the game", limitWrong);
+        CHECK(ours ? *(int*)V(0x15064AC) == 0x8B && V(0x15064B0)[0] == 0x90 : V(0x150649E)[0] == 0xE8 && V(0x15064A3)[0] == 0x90 && !limitWrong);
         int rounds = 0, pictures = 0; float limit = 0; LONGLONG start = now(), next = start;
         while (pictures < 30) { Main::Turn(pump); load(); rounds++; if (now() >= next) { if (pictures == 15) { limit = gotLimit; rounds = 0; start = now(); } pictures++; next += freq / 30; dev->Present(0, 0, 0, 0); } }
         const double each = (now() - start) * 1000.0 / freq / rounds; printf("loading video: %.2f ms per round, slice limit %.1f ms\n", each, limit * 1000);
@@ -218,10 +247,44 @@ int main(int argc, char** argv) {
         auto area = [&](int id) { char* level = (char*)calloc(1, 0x200); char* st = (char*)calloc(1, 0x100); char** list = (char**)calloc(121, 4); for (int i = 1; i < 121; i++) { list[i] = (char*)calloc(1, 0x100); *(void**)list[i] = actorFunctions; *(DWORD*)(list[i] + 0x30) = i % 2 ? 8 : 0; }
             *(char***)(level + 0x30) = list; *(int*)(level + 0x34) = 121; *(char**)(st + 0x38) = level; *(DWORD*)(st + 0x54) = 1; *(int*)(st + 4) = id; objects->data[id] = st; return st; };
         leaving = {area(200)}; stream(world, nullptr); CHECK(!removed && ended > 5 && ended < 15);
-        int passes = 1; while (!removed && passes < 50) { stream(world, nullptr); passes++; } printf("area out in %d frames\n", passes); CHECK(removed == 1 && endedAll && passes >= 5 && passes < 12);
+        int passes = 1; while (!removed && passes < 50) { stream(world, nullptr); passes++; } printf("area out in %d frames\n", passes); CHECK(removed == 1 && endedAll && passes >= 5 && passes < 20);
         ended = 0; leaving = {area(201), area(202)}; stream(world, nullptr); CHECK(removed == 1); flush(world, nullptr); CHECK(removed == 3);
         ended = 0; leaving = {area(203)}; stream(world, nullptr); CHECK(removed == 3); leaving.clear(); stream(world, nullptr); CHECK(removed == 4);
         stream(world, nullptr); CHECK(removed == 4);
+    }
+
+    {
+        using namespace go; list = (gc::Array*)V(0x26A1CA4);
+        CHECK(V(0x9D0050)[0] == 0x6A && V(0x9D0050)[1] == 1 && V(0x9D00F7)[0] == 0x6A && V(0x9D00F7)[1] == 1 && V(0x82C8BB)[0] == 0x55);
+        static void* f[4][0x400 / 4]; for (auto& t : f) { for (void*& p : t) p = (void*)&Nothing; t[8 / 4] = (void*)&Delete; t[0x24 / 4] = (void*)&Ready; t[0x28 / 4] = (void*)&Linker; t[0x310 / 4] = (void*)&Clear; t[0x11C / 4] = (void*)&Detach; }
+        f[0][8] = V(0x5D7270); f[1][8] = V(0x757D70); f[2][8] = V(0x75E840); f[3][8] = (void*)&Resource;
+        Jump(0x5DF5B0, (void*)&Nothing); Jump(0x715910, (void*)&Nothing); static void* trimFunctions[16]; trimFunctions[0x2C / 4] = (void*)&Clear2; static void** trimObject = trimFunctions; *(void**)V(0x26667BC) = &trimObject; Jump(0x5F6120, (void*)&Mark); Jump(0x5D2F80, (void*)&Finish);
+        // Zero when the game starts; the file has something else there.
+        memset(V(0x26957D0), 0, 0x8000); memset(V(0x268D7D0), 0, 0x8000); memset(V(0x26A1C40), 0, 0x24); memset(V(0x26A1CE0), 0, 12); memset(V(0x26A3630), 0, 0x58); *(int*)V(0x266E820) = 0; *(void**)V(0x266E848) = nullptr; *(int*)V(0x26A1BE8) = 0;
+        *(void**)V(0x1E292C0) = (void*)&QueryPerformanceCounter; *(double*)V(0x266E7F8) = 1.0 / freq;
+        list->data = (void**)calloc(N + 10, 4); list->count = list->capacity = N; *(int*)V(0x26A1C50) = 0;
+        char *outer = (char*)calloc(1, 0x100), *cls = (char*)calloc(1, 0x300); *(int*)(outer + 4) = 0;
+        for (int i = 0; i < N; i++) {
+            o[i] = (char*)calloc(1, 0x100); *(void**)o[i] = f[i % 10 ? i % 3 : 3]; *(int*)(o[i] + 4) = i; list->data[i] = o[i]; *(char**)(o[i] + 0x1C) = outer; *(int*)(o[i] + 0x20) = i * 3 + 7; *(char**)(o[i] + 0x28) = cls; o[i][0x44] = i % 5 == 0;
+            ((void(__thiscall*)(char*))V(0x5C7F50))(o[i]);
+        }
+        auto find = [&](int i, bool any) { return ((char*(__cdecl*)(void*, void*, int, int, int, int, DWORD, DWORD))V(0x5D85F0))(cls, any ? nullptr : outer, i * 3 + 7, 0, 1, any, 0, 0); };
+        CHECK(find(7, false) == o[7] && find(12, false) == o[12] && find(6000, false) == nullptr);
+        auto begun = [&] { int n = 0; for (char* p : o) n += (*(DWORD*)(p + 8) & 0x8000) != 0; return n; };
+        auto purge = (void(__cdecl*)(int, float))V(0x5F1CF0); auto clean = (void(__cdecl*)(DWORD, DWORD, int))V(0x5F70F0);
+        for (int round = 0; round < 2; round++) {          // spread over frames, then all at once
+            begunNow = attachedNow = 0; const int freedBefore = freedAll;
+            LONGLONG t = now(); clean(0, 0x4000000, 0); const double cleanMs = (now() - t) * 1000.0 / freq; const int first = begun(), waiting = N * 5 / 6 - first;
+            CHECK(begunNow > 300 && attachedNow > 100 && first >= begunNow + attachedNow - 100 && waiting > 3500);
+            bool hidden = true; for (int i = 0; i < N; i++) hidden = hidden && find(i, false) == (i % 6 ? nullptr : o[i]) && find(i, true) == (i % 6 ? nullptr : o[i]); CHECK(hidden);
+            int frames = 0; double longest = 0;
+            if (round) { purge(0, 0.002f); }
+            else while (freedAll - freedBefore < N * 5 / 6 && frames < 1000) { Main::Turn(pump); t = now(); purge(1, 0.002f); longest = std::max(longest, (now() - t) * 1000.0 / freq); dev->Present(0, 0, 0, 0); frames++; if (freedAll > freedBefore && begun() < N * 5 / 6) wrong++; }
+            printf("objects that go: %d at once in %.2f ms, %d later, freed in %d frames, longest %.2f ms\n", first, cleanMs, waiting, frames, longest);
+            CHECK(freedAll - freedBefore == N * 5 / 6 && !wrong && (round || (frames > 4 && longest < 2.6)) && *(int*)V(0x26A1C48) == 0 && !*(int*)V(0x266E820));
+            for (int i = 0; i < N; i++) if (i % 6) { *(DWORD*)(o[i] + 8) = 0; *(DWORD*)(o[i] + 0xC) = 0; o[i][0x50] = 0; o[i][0x44] = i % 5 == 0; list->data[i] = o[i]; ((void(__thiscall*)(char*))V(0x5C7F50))(o[i]); }
+        }
+        CHECK(find(7, false) == o[7]);
     }
 
     // Distances: the instructions that the DLL replaced, run on a view and a component of our own.

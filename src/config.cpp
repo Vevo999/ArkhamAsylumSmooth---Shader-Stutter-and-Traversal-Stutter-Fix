@@ -116,6 +116,8 @@ Config ParseConfig(const std::string& text) {
         else if (IEquals(k, "BorderlessWindow")) c.borderlessWindow = n != 0;
         else if (IEquals(k, "EvenFrames")) c.evenFrames = n != 0;
         else if (IEquals(k, "LowLatency")) c.lowLatency = n != 0;
+        else if (IEquals(k, "SpreadPurge")) c.spreadPurge = n != 0;
+        else if (IEquals(k, "HitchDetail")) c.hitchDetail = n != 0;
         else if (IEquals(k, "SmoothTest")) c.smoothTest = n != 0;
         else if (IEquals(k, "DirectMouse")) c.directMouse = n != 0;
         else if (IEquals(k, "OwnCores")) c.ownCores = n != 0;
@@ -134,6 +136,12 @@ Config ParseConfig(const std::string& text) {
     if (c.directMouse) c.inputOverrides.push_back({"Engine.PlayerInput", "bEnableMouseSmoothing", "False"});
     if (!c.vsync) c.overrides.push_back({"SystemSettings", "UseVsync", "False"});
     return c;
+}
+
+std::string IniValue(const std::string& text, const char* key) {
+    std::string k, v, found;
+    for (auto& line : SplitLines(text)) if (ParseKey(line, k, v) && IEquals(k, key)) found = v;
+    return found;
 }
 
 std::string PatchIni(const std::string& text, const std::vector<Override>& ov, bool insertMissing, bool ownLimiter) {

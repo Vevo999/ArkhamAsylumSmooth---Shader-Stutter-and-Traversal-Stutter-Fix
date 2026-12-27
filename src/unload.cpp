@@ -1,5 +1,7 @@
 #include "unload.h"
+#include "frameparts.h"
 #include "gamecode.h"
+#include "loadslice.h"
 #include "stats.h"
 #include <algorithm>
 
@@ -51,7 +53,7 @@ void __thiscall H_Remove(char* world, char* streaming) {
     // One at a time: the game asks again in the next frame, as the area is still there.
     if (level != g_level) return;
     g_seen = true;
-    const LONGLONG slice = g_second * g_sliceUs / 1000000;
+    const LONGLONG slice = g_second * PartsBudgetUs(g_sliceUs) / 1000000;
     bool worked = false;
     while (g_next < *(const int*)(level + 0x34)) {
         char* actor = (*(char***)(level + 0x30))[g_next++];
@@ -69,7 +71,7 @@ void __thiscall H_Remove(char* world, char* streaming) {
     Finish(world, streaming);
 }
 
-void __thiscall H_Stream(char* world, void* views) {
+void Stream(char* world, void* views) {
     g_inFrame = true; g_seen = false;
     g_stream(world, views);
     g_inFrame = false;
@@ -81,6 +83,13 @@ void __thiscall H_Stream(char* world, void* views) {
     g_given++;
     Finish(world, g_streaming);
 }
+}
+
+static void __thiscall H_Stream(char* world, void* views) {
+    const LONGLONG start = Now();
+    LoadStepsStart();
+    Stream(world, views);
+    PartAdd(PART_AREA, Now() - start);
 }
 
 void UnloadInit(unsigned sliceUs) { g_sliceUs = sliceUs; }

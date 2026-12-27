@@ -1,4 +1,5 @@
 #include "loadslice.h"
+#include "frameparts.h"
 #include "gamecode.h"
 #include "limiter.h"
 #include "stats.h"
@@ -21,6 +22,9 @@ const LONGLONG kHurryAfter = 2;                   // seconds of full slices
 
 unsigned g_limitUs;                       // for a frame of 5 ms
 double g_frameUs = 5000, g_nowUs;         // usual frame time, and the limit that goes with it
+double g_givenUs;                         // what the last slice ran with
+bool g_free;                              // no frame to disturb, or in a hurry: the game's own limits
+bool g_single;
 const char* g_state;
 LONGLONG g_freq, g_firstTime, g_lastFrame, g_full;
 unsigned long long g_firstCycles;
@@ -43,19 +47,19 @@ unsigned long long Cycles() { return __builtin_ia32_rdtsc(); }
 extern "C" {
 __attribute__((used)) DWORD LoadSliceTarget;      // the game's function
 __attribute__((used)) float LoadSliceLimit;       // seconds
-__attribute__((used)) DWORD LoadSliceStart, LoadSliceTook;
+__attribute__((used)) DWORD LoadSliceBegin, LoadSliceTook;
 
 // The game's compiler may count on registers the loader leaves alone, so only the time
 // limit changes. The stack on entry: return address, use the limit, limit.
 __attribute__((naked, used)) void LoadSliceEntry() {
     __asm__(
-        "pushl %eax\n pushl %edx\n rdtsc\n movl %eax, _LoadSliceStart\n popl %edx\n popl %eax\n"
+        "pushl %eax\n pushl %edx\n rdtsc\n movl %eax, _LoadSliceBegin\n popl %edx\n popl %eax\n"
         // The smaller of both limits; positive floats compare like integers.
         "pushl 8(%esp)\n pushl %eax\n movl _LoadSliceLimit, %eax\n cmpl 4(%esp), %eax\n jge 1f\n movl %eax, 4(%esp)\n"
         "1: popl %eax\n pushl 8(%esp)\n"
         "call *_LoadSliceTarget\n"
         "leal 8(%esp), %esp\n"
-        "pushl %eax\n pushl %edx\n rdtsc\n subl _LoadSliceStart, %eax\n movl %eax, _LoadSliceTook\n popl %edx\n popl %eax\n"
+        "pushl %eax\n pushl %edx\n rdtsc\n subl _LoadSliceBegin, %eax\n movl %eax, _LoadSliceTook\n popl %edx\n popl %eax\n"
         "ret\n");
 }
 }
@@ -94,7 +98,14 @@ static void InstallSteps() {
     bool known = true;
     for (Place p : kSteps) known = known && PlaceOf(p) && CodeIs(AddressIn(PlaceOf(p) + 2), &five, 8);
     for (Place p : kSteps) if (known && WriteCode(PlaceOf(p) + 2, (DWORD)(ULONG_PTR)&g_stepMs)) g_steps++;
-    LogLine("entrada de areas em passos menores: %s", known ? "ligada" : "desligada, o jogo tem outro codigo ali");
+    // The game puts ten objects into the world between two looks at the clock. One of them can
+    // take a millisecond, so it looks after each: push 10 becomes push 1.
+    const DWORD ten[] = {PlaceOf(P_ADD_TEN0), PlaceOf(P_ADD_TEN1)};
+    BYTE code[2][8];
+    g_single = known && ten[0] && ten[1];
+    for (int i = 0; i < 2 && g_single; i++) { memcpy(code[i], GameBase() + ten[i], 8); g_single = code[i][0] == 0x6A && code[i][1] == 10; code[i][1] = 1; }
+    for (int i = 0; i < 2 && g_single; i++) g_single = WriteCode8(ten[i], code[i]);
+    LogLine("entrada de areas em passos menores: %s%s", known ? "ligada" : "desligada, o jogo tem outro codigo ali", g_single ? ", um objeto por vez" : "");
 }
 
 static void Install() {
@@ -127,13 +138,14 @@ void LoadSliceFrame() {
     // Behind the video of a loading screen there is no frame to disturb.
     const bool video = LimiterLoadingVideo();
     if (!video) g_frameUs += (passed * 1e6 / g_freq - g_frameUs) / 128;
-    const double limitUs = g_nowUs;            // what the slice below ran with
+    const double limitUs = g_givenUs > 0 ? g_givenUs : g_nowUs;
     g_nowUs = LoadSliceFor(g_limitUs, g_frameUs);
-    SetLimit(g_hurry || video ? kGameUs : g_nowUs);
+    g_free = g_hurry || video;
     const DWORD took = LoadSliceTook;
     LoadSliceTook = 0;
     if (!took || g_cyclesPerUs <= 0) return;
     const double us = took / g_cyclesPerUs;
+    PartAdd(PART_LOAD, (LONGLONG)(us * g_freq / 1e6));
     g_slices++; g_sum += took; g_longest = std::max(g_longest, took);
     if (us > 4000 && !video) g_over4++;
     // A loading screen, or an area that is really late: full slices for two seconds in a
@@ -143,8 +155,20 @@ void LoadSliceFrame() {
     const bool hurry = g_hurry ? g_full > 0 : g_full >= kHurryAfter * g_freq;
     if (hurry == g_hurry) return;
     g_hurry = hurry;
-    SetLimit(hurry || video ? kGameUs : g_nowUs);
+    g_free = hurry || video;
     if (hurry) g_hurries++;
+}
+
+void LoadSliceStart() {
+    if (!g_limitUs || !LoadSliceTarget) return;
+    g_givenUs = g_free ? kGameUs : PartsBudgetUs((unsigned)g_nowUs);
+    SetLimit(g_givenUs);
+}
+
+double LoadSliceNowUs() { return g_cyclesPerUs > 0 ? LoadSliceTook / g_cyclesPerUs : 0; }
+
+void LoadStepsStart() {
+    if (g_limitUs && LoadSliceTarget && !g_free) g_stepMs = PartsBudgetUs((unsigned)g_nowUs) / 1000.0;
 }
 
 void LoadSliceReport() {

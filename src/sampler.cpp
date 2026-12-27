@@ -9,7 +9,7 @@
 #include <vector>
 
 namespace {
-const int kThreads = 6, kPerFrame = 10, kRing = 1024, kStack = 768;
+const int kThreads = 24, kPerFrame = 10, kRing = 1024, kStack = 768;
 struct Thread { DWORD id; HANDLE h; char name[20]; };
 struct Sample { LONG frame; int thread; float ms; DWORD eip; DWORD stack[kStack]; int words; };
 
@@ -26,6 +26,15 @@ const LONG kStuckFrame = -2;
 LONGLONG g_freq;
 bool g_profile;
 
+// Detail: both threads twice in every millisecond, all the time, so that the log can tell what
+// came before a picture that was late.
+const int kMoments = 8192, kMomentStack = 320, kLate = 32;
+struct Moment { LONGLONG at; int thread; DWORD eip; int words; DWORD stack[kMomentStack]; };
+Moment* g_moments;                    // written by the detail thread only
+volatile LONG g_momentCount;
+struct Late { LONGLONG from, to; } g_late[kLate];
+volatile LONG g_lateHead, g_lateTail;
+
 void AddThread(DWORD id, const char* name) {
     if (!id || g_count >= kThreads) return;
     for (int i = 0; i < g_count; i++) if (g_threads[i].id == id) return;
@@ -38,6 +47,32 @@ void AddThread(DWORD id, const char* name) {
     }
     t.id = id; t.h = h; lstrcpynA(t.name, name, sizeof(t.name));
     InterlockedIncrement(&g_count);
+}
+
+// The threads that PhysX and APEX start, for which the main thread waits in every frame.
+void FindPhysicsThreads() {
+    typedef LONG(NTAPI * Fn)(HANDLE, int, PVOID, ULONG, PULONG);
+    auto query = (Fn)(void*)GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "NtQueryInformationThread");
+    HANDLE s = query ? CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0) : INVALID_HANDLE_VALUE;
+    if (s == INVALID_HANDLE_VALUE) return;
+    THREADENTRY32 e; e.dwSize = sizeof(e);
+    for (BOOL ok = Thread32First(s, &e); ok; ok = Thread32Next(s, &e)) {
+        if (e.th32OwnerProcessID != GetCurrentProcessId()) continue;
+        HANDLE h = OpenThread(THREAD_QUERY_INFORMATION, FALSE, e.th32ThreadID);
+        if (!h) continue;
+        DWORD start = 0;
+        MEMORY_BASIC_INFORMATION mi;
+        char path[MAX_PATH] = "";
+        if (query(h, 9 /* ThreadQuerySetWin32StartAddress */, &start, sizeof(start), nullptr) >= 0 && start
+            && VirtualQuery((void*)start, &mi, sizeof(mi)) && mi.Type == MEM_IMAGE) GetModuleFileNameA((HMODULE)mi.AllocationBase, path, MAX_PATH);
+        CloseHandle(h);
+        const char* n = strrchr(path, '\\');
+        if (!n++ || (_strnicmp(n, "APEX", 4) && _strnicmp(n, "PhysX", 5) && _stricmp(n, "RRB.dll") && _strnicmp(n, "MSVCR80", 7))) continue;
+        char name[20] = "*";             // leaves them out of the samples of a stutter
+        lstrcpynA(name + 1, n, sizeof(name) - 1);
+        AddThread(e.th32ThreadID, name);
+    }
+    CloseHandle(s);
 }
 
 void FindDxvkThreads() {
@@ -112,11 +147,12 @@ void Take(int i, LONG frame, float ms) {
 }
 
 void Profile(int i);
+void ProfilePhysics(unsigned n);
 
 DWORD WINAPI SamplerThread(void*) {
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
-    LONG frame = -1; int taken = 0; unsigned scans = 0, ticks = 0;
-    LONGLONG nextScan = 0;
+    LONG frame = -1; int taken = 0; unsigned scans = 0, ticks = 0, physics = 0;
+    LONGLONG nextScan = 0, nextPhysics = 0;
     for (;;) {
         Sleep(2);
         if (g_stuck > 0) {
@@ -127,13 +163,42 @@ DWORD WINAPI SamplerThread(void*) {
         LONGLONG start = InterlockedCompareExchange64(&g_frameStart, 0, 0), now = Now();
         if (!start) continue;
         if (scans < 4 && now > nextScan) { AddThread(g_render, "render"); FindDxvkThreads(); nextScan = now + g_freq * 5; scans++; }
+        // A map brings its own.
+        if (g_moments && now > nextPhysics && now - start < g_freq / 20) { FindPhysicsThreads(); nextPhysics = now + g_freq * 20; }
         if (g_profile && g_render && ++ticks % 8 == 0 && now - start < g_freq / 20) Profile(ticks / 8 % 3);
+        if (g_moments && now - start < g_freq / 20) ProfilePhysics(physics++);
         LONG f = g_frame;
         if (f != frame) { frame = f; taken = 0; }
         double ms = (now - start) * 1000.0 / g_freq;
         if (ms < 7 || ms > 400 || taken >= kPerFrame) continue;
-        for (int i = 0; i < g_count; i++) Take(i, f, (float)ms);
+        for (int i = 0; i < g_count; i++) if (*g_threads[i].name != '*') Take(i, f, (float)ms);
         taken++;
+    }
+}
+
+void TakeMoment(int i) {
+    Moment& m = g_moments[g_momentCount % kMoments];
+    CONTEXT c; c.ContextFlags = CONTEXT_CONTROL;
+    if (SuspendThread(g_threads[i].h) == (DWORD)-1) return;
+    SIZE_T got = 0;
+    const BOOL ok = GetThreadContext(g_threads[i].h, &c);
+    if (ok && !ReadProcessMemory(GetCurrentProcess(), (void*)c.Esp, m.stack, sizeof(m.stack), &got))
+        ReadProcessMemory(GetCurrentProcess(), (void*)c.Esp, m.stack, std::min<SIZE_T>(sizeof(m.stack), 4096 - (c.Esp & 4095)), &got);
+    ResumeThread(g_threads[i].h);
+    if (!ok) return;
+    m.at = Now(); m.thread = i; m.eip = c.Eip; m.words = (int)(got / 4);
+    InterlockedIncrement(&g_momentCount);
+}
+
+DWORD WINAPI DetailThread(void*) {
+    SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+    HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, 2 /* high resolution */, TIMER_ALL_ACCESS);
+    if (!timer) return 0;
+    for (;;) {
+        LARGE_INTEGER due; due.QuadPart = -5000;
+        SetWaitableTimer(timer, &due, 0, nullptr, nullptr, FALSE);
+        WaitForSingleObject(timer, 100);
+        for (int i = 0; i < 2 && i < g_count; i++) if (g_frameStart) TakeMoment(i);
     }
 }
 
@@ -141,15 +206,13 @@ DWORD WINAPI SamplerThread(void*) {
 // Only the sampler thread writes these; the report runs after it has stopped or
 // while it holds the lock.
 struct Use { LONG samples; std::map<DWORD, LONG> self, inside; };
+Use g_physics[kThreads];              // of the threads of PhysX
 Use g_second[3];                      // the current second
 Use g_use[3], g_slow[3];              // all of them, and those below the limit
 CRITICAL_SECTION g_useLock;
 
-void Profile(int which) {
+void ProfileThread(int i, Use& u) {
     static Sample s;
-    int i = 0;
-    while (i < g_count && (which == 2 ? strncmp(g_threads[i].name, "dxvk-queue", 10) != 0 : g_threads[i].id != (which ? g_render : g_threads[0].id))) i++;
-    if (i == g_count) return;
     CONTEXT c; c.ContextFlags = CONTEXT_CONTROL;
     if (SuspendThread(g_threads[i].h) == (DWORD)-1) return;
     SIZE_T got = 0;
@@ -159,7 +222,6 @@ void Profile(int which) {
     ResumeThread(g_threads[i].h);
     if (!ok) return;
     EnterCriticalSection(&g_useLock);
-    Use& u = g_second[which];
     u.samples++;
     u.self[c.Eip & ~15u]++;
     std::vector<DWORD> seen;
@@ -169,6 +231,19 @@ void Profile(int which) {
         if (std::find(seen.begin(), seen.end(), s.stack[w]) == seen.end()) { seen.push_back(s.stack[w]); u.inside[s.stack[w]]++; }
     }
     LeaveCriticalSection(&g_useLock);
+}
+
+void Profile(int which) {
+    int i = 0;
+    while (i < g_count && (which == 2 ? strncmp(g_threads[i].name, "dxvk-queue", 10) != 0 : g_threads[i].id != (which ? g_render : g_threads[0].id))) i++;
+    if (i < g_count) ProfileThread(i, g_second[which]);
+}
+
+// One of them at a time, by turns.
+void ProfilePhysics(unsigned n) {
+    int found[kThreads], count = 0;
+    for (int i = 0; i < g_count; i++) if (*g_threads[i].name == '*') found[count++] = i;
+    if (count) { const int i = found[n % count]; ProfileThread(i, g_physics[i]); }
 }
 
 void ReportUse(const char* title, const std::map<DWORD, LONG>& m, LONG samples) {
@@ -218,7 +293,21 @@ void SamplerSecond(bool slow) {
     LeaveCriticalSection(&g_useLock);
 }
 
+static void ReportPhysics() {
+    EnterCriticalSection(&g_useLock);
+    for (int i = 0; i < g_count; i++) {
+        Use& u = g_physics[i];
+        if (u.samples < 100) continue;
+        LogLine("fisica, thread %d que comeca em %s: %ld amostras", i, g_threads[i].name + 1, u.samples);
+        ReportUse("  topo:", u.self, u.samples);
+        ReportUse("  dentro:", u.inside, u.samples);
+        u = Use();
+    }
+    LeaveCriticalSection(&g_useLock);
+}
+
 void SamplerProfileReport() {
+    if (g_moments) ReportPhysics();
     if (!g_profile || !TryEnterCriticalSection(&g_useLock)) return;
     for (int k = 0; k < 6; k++) {
         int i = k % 3;
@@ -232,13 +321,59 @@ void SamplerProfileReport() {
     LeaveCriticalSection(&g_useLock);
 }
 
-void SamplerStart(DWORD mainThread, bool profile) {
+void SamplerStart(DWORD mainThread, bool profile, bool detail) {
     InitializeCriticalSection(&g_useLock);
     g_profile = profile;
     LARGE_INTEGER f; QueryPerformanceFrequency(&f); g_freq = f.QuadPart;
     AddThread(mainThread, "principal");
     HANDLE h = CreateThread(nullptr, 128 << 10, SamplerThread, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
     if (h) CloseHandle(h);
+    if (!detail) return;
+    g_moments = (Moment*)VirtualAlloc(nullptr, kMoments * sizeof(Moment), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    h = g_moments ? CreateThread(nullptr, 128 << 10, DetailThread, nullptr, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr) : nullptr;
+    if (h) CloseHandle(h);
+}
+
+void SamplerLate(LONGLONG from, LONGLONG to) {
+    if (!g_moments || g_lateHead - g_lateTail >= kLate) return;
+    g_late[g_lateHead % kLate] = {from, to};
+    InterlockedIncrement(&g_lateHead);
+}
+
+// The same place twice in a row is one line.
+static void ReportLate() {
+    static Moment m;
+    while (g_lateTail != g_lateHead) {
+        const Late l = g_late[g_lateTail % kLate];
+        const LONG end = g_momentCount, begin = std::max(0L, end - kMoments + 64);
+        for (int t = 0; t < 2; t++) {
+            std::string last; int times = 0; double at = 0;
+            const auto flush = [&] { if (times) LogLine("   %5.1fms %s x%d%s", at, g_threads[t].name, times, last.c_str()); times = 0; };
+            for (LONG i = begin; i < end; i++) {
+                if (g_moments[i % kMoments].at < l.from || g_moments[i % kMoments].at > l.to || g_moments[i % kMoments].thread != t) continue;
+                m = g_moments[i % kMoments];
+                if (g_momentCount - i >= kMoments) continue;
+                EnterCriticalSection(&g_useLock);
+                const Module* r = Find(m.eip);
+                char b[64];
+                std::string line;
+                snprintf(b, sizeof(b), " %s+%lx", r ? r->name : "?", r ? m.eip - r->base : m.eip);
+                line = b;
+                for (int w = 0, shown = 0; w < m.words && shown < 14; w++) {
+                    r = Find(m.stack[w]);
+                    if (!r || m.stack[w] < r->text || m.stack[w] >= r->textEnd || !AfterCall(m.stack[w])) continue;
+                    snprintf(b, sizeof(b), " < %s+%lx", r->name, m.stack[w] - r->base);
+                    line += b; shown++;
+                }
+                LeaveCriticalSection(&g_useLock);
+                for (size_t p; (p = line.find("ShippingPC-BmGame+")) != std::string::npos;) line.replace(p, 18, "+");
+                if (line != last) { flush(); last = line; at = (m.at - l.from) * 1000.0 / g_freq; }
+                times++;
+            }
+            flush();
+        }
+        InterlockedIncrement(&g_lateTail);
+    }
 }
 
 void SamplerFrameEnd(DWORD render, bool hitch) {
@@ -262,6 +397,7 @@ void SamplerStuck() {
 void SamplerReport() {
     // The ring holds the last few hitches; older ones are skipped, not misreported.
     static Sample s;
+    if (g_moments) ReportLate();
     while (g_hitchTail != g_hitchHead) {
         LONG f = g_hitch[g_hitchTail % 256];
         LONG end = g_written, begin = end > kRing - 32 ? end - (kRing - 32) : 0;

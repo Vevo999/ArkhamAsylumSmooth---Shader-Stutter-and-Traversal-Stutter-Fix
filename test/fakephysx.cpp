@@ -21,3 +21,8 @@ extern "C" __declspec(dllexport) void* __cdecl NxGetCookingLib(DWORD) { return &
 #else
 extern "C" __declspec(dllexport) void* __cdecl NxGetCookingLib(DWORD v) { return ((void*(__cdecl*)(DWORD))GetProcAddress(LoadLibraryW(L"PhysXCooking.dll"), "NxGetCookingLib"))(v); }
 #endif
+#ifndef COOKING
+// A thread that starts here, like those of PhysX, for the profile in the log.
+static DWORD WINAPI Work(void*) { for (;;) { LARGE_INTEGER a, b, f; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&a); do QueryPerformanceCounter(&b); while (b.QuadPart - a.QuadPart < f.QuadPart / 1000); Sleep(3); } }
+static struct Starter { Starter() { CreateThread(0, 0, Work, 0, 0, 0); } } starter;
+#endif
