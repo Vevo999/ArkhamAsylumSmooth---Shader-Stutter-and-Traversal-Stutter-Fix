@@ -1,4 +1,5 @@
 #include "frameparts.h"
+#include "framelag.h"
 #include "loadslice.h"
 #include "stats.h"
 #include <algorithm>
@@ -27,7 +28,9 @@ void PartAdd(FramePart part, LONGLONG ticks) { g_now[part] += ticks; }
 void PartsEnd(LONGLONG start, LONGLONG end, LONGLONG interval) {
     Frame& f = g_frames[g_count % kFrames];
     f.start = start; f.end = end;
-    LONGLONG own = end - start;
+    LONGLONG own = end - start, all = 0;
+    for (LONGLONG p : g_now) all += p;
+    if (all > Frequency() / 5000) FrameLagStreaming();
     for (int i = 0; i < PARTS; i++) { f.parts[i] = g_now[i]; own -= g_now[i]; g_now[i] = 0; }
     InterlockedIncrement(&g_count);
     g_interval = interval;

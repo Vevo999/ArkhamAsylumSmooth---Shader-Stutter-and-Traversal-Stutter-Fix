@@ -8,6 +8,9 @@ void FrameLagInit(bool enabled);
 // Main thread, once per frame, before the wait. busy: how long the last frame took without the
 // wait; interval: how long it may take. Both in ticks. interval 0 = no limit.
 void FrameLagFrame(LONGLONG busy, LONGLONG interval);
+// The game is loading, adding an area or cleaning its memory: such frames are uneven, and the
+// overlap hides much of that, so it stays on for a while.
+void FrameLagStreaming();
 void FrameLagReport();
 
 // The rule, apart from the game: returns whether the overlap is wanted.
@@ -16,5 +19,6 @@ struct LagRule {
     double load = 0;                     // usual share of the interval in use
     int frames = 0;                      // since the last change
     LONGLONG retryAt = 0, pause = 0;
+    void Hold(LONGLONG until);           // keeps the overlap at least that long
     bool Next(LONGLONG busy, LONGLONG interval, LONGLONG now, LONGLONG frequency);
 };

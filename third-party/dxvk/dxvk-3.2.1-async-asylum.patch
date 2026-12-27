@@ -41,17 +41,255 @@ index 9e3a126..38dc86f 100644
    HRESULT D3D11InternalCreateDevice(
            IDXGIFactory*       pFactory,
 diff --git a/src/d3d9/d3d9.def b/src/d3d9/d3d9.def
-index 96ae240..bb92e5c 100644
+index 96ae240..763236c 100644
 --- a/src/d3d9/d3d9.def
 +++ b/src/d3d9/d3d9.def
-@@ -28,3 +28,5 @@ EXPORTS
+@@ -28,3 +28,6 @@ EXPORTS
    
    Direct3DCreate9On12 @20
    Direct3DCreate9On12Ex @21
 +
 +  ArkhamSmoothReserve
++  ArkhamSmoothUploads
+diff --git a/src/d3d9/d3d9_common_texture.cpp b/src/d3d9/d3d9_common_texture.cpp
+index bfaaa22..c3903f2 100644
+--- a/src/d3d9/d3d9_common_texture.cpp
++++ b/src/d3d9/d3d9_common_texture.cpp
+@@ -109,6 +109,7 @@ namespace dxvk {
+       m_device->ChangeReportedMemory(m_size);
+ 
+     m_device->RemoveMappedTexture(this);
++    m_device->RemovePendingUpload(this);
+ 
+     if (m_desc.Pool == D3DPOOL_DEFAULT)
+       m_device->DecrementLosableCounter();
+diff --git a/src/d3d9/d3d9_common_texture.h b/src/d3d9/d3d9_common_texture.h
+index 6f6b592..d7f9184 100644
+--- a/src/d3d9/d3d9_common_texture.h
++++ b/src/d3d9/d3d9_common_texture.h
+@@ -405,7 +405,9 @@ namespace dxvk {
+ 
+     void SetAllNeedUpload() {
+       if (likely(!IsAutomaticMip())) {
+-        m_needsUpload.setAll();
++        // Only those that exist, or the texture would never count as uploaded
++        for (uint32_t i = 0; i < CountSubresources(); i++)
++          SetNeedsUpload(i, true);
+       } else {
+         for (uint32_t a = 0; a < m_desc.ArraySize; a++) {
+           for (uint32_t m = 0; m < ExposedMipLevels(); m++) {
+diff --git a/src/d3d9/d3d9_device.cpp b/src/d3d9/d3d9_device.cpp
+index 6de0072..5565e03 100644
+--- a/src/d3d9/d3d9_device.cpp
++++ b/src/d3d9/d3d9_device.cpp
+@@ -32,6 +32,9 @@
+ 
+ namespace dxvk {
+ 
++  D3D9UploadStats g_uploadStats = { };
++
++
+   D3D9DeviceEx::D3D9DeviceEx(
+           D3D9InterfaceEx*       pParent,
+           D3D9Adapter*           pAdapter,
+@@ -4309,6 +4312,8 @@ namespace dxvk {
+       }
+     }
+ 
++    UploadPendingTextures();
++
+     // Head 0 presents last since it paces the whole adapter group.
+     HRESULT hr = D3D_OK;
+ 
+@@ -5193,8 +5198,10 @@ namespace dxvk {
+     }
+ 
+     if (IsPoolManaged(desc.Pool) && !readOnly) {
+-      // Managed textures are uploaded at draw time.
++      // Managed textures are uploaded at draw time, or in
++      // one of the frames before that if there is time for it.
+       pResource->SetNeedsUpload(Subresource, true);
++      m_pendingUploads.insert(pResource);
+ 
+       for (uint32_t i : bit::BitMask(m_textureSlotTracking.bound)) {
+         // Guaranteed to not be nullptr...
+@@ -6477,7 +6484,71 @@ namespace dxvk {
+   }
+ 
+ 
++  void D3D9DeviceEx::UploadPendingTextures() {
++    D3D9DeviceLock lock = LockDevice();
++
++    // Use a small part of the frame, more of it at low frame rates.
++    auto start = dxvk::high_resolution_clock::now();
++    auto frame = start - m_lastPresent;
++    m_lastPresent = start;
++    m_unmapsLeft = 4u;
++
++    auto budget = std::clamp<dxvk::high_resolution_clock::duration>(frame / 8,
++      std::chrono::microseconds(400), std::chrono::microseconds(2000));
++
++    auto& stats = g_uploadStats;
++    stats.longestDraw = std::max(stats.longestDraw, stats.frameDraw);
++    stats.frameDraw = 0u;
++
++    bool timeout = false;
++    auto iter = m_pendingUploads.leastRecentlyUsedIter();
++
++    while (!timeout && iter != m_pendingUploads.leastRecentlyUsedEndIter()) {
++      D3D9CommonTexture* texture = *iter;
++
++      if (texture->NeedsAnyUpload()) {
++        if (texture->IsAnySubresourceLocked()) {
++          iter++;
++          continue;
++        }
++
++        for (uint32_t i = 0; i < texture->CountSubresources() && !timeout; i++) {
++          if (!texture->NeedsUpload(i))
++            continue;
++
++          FlushImage(texture, i);
++          stats.aheadParts += 1u;
++          timeout = dxvk::high_resolution_clock::now() - start >= budget;
++        }
++
++        if (texture->NeedsAnyUpload())
++          break;
++
++        texture->ClearDirtyBoxes();
++        stats.ahead += 1u;
++      }
++
++      iter = m_pendingUploads.remove(iter);
++    }
++
++    UnmapTextures();
++
++    uint32_t us = std::chrono::duration_cast<std::chrono::microseconds>(dxvk::high_resolution_clock::now() - start).count();
++    stats.aheadTime += us;
++    stats.longestAhead = std::max(stats.longestAhead, us);
++    stats.pending = m_pendingUploads.size();
++  }
++
++
++  void D3D9DeviceEx::RemovePendingUpload(D3D9CommonTexture* pTexture) {
++    D3D9DeviceLock lock = LockDevice();
++    m_pendingUploads.remove(pTexture);
++  }
++
++
+   void D3D9DeviceEx::UploadManagedTexture(D3D9CommonTexture* pResource) {
++    auto start = dxvk::high_resolution_clock::now();
++
+     for (uint32_t subresource = 0; subresource < pResource->CountSubresources(); subresource++) {
+       if (!pResource->NeedsUpload(subresource))
+         continue;
+@@ -6486,6 +6557,12 @@ namespace dxvk {
+     }
+ 
+     pResource->ClearDirtyBoxes();
++    m_pendingUploads.remove(pResource);
++
++    uint32_t us = std::chrono::duration_cast<std::chrono::microseconds>(dxvk::high_resolution_clock::now() - start).count();
++    g_uploadStats.atDraw += 1u;
++    g_uploadStats.atDrawTime += us;
++    g_uploadStats.frameDraw += us;
+   }
+ 
+ 
+@@ -9113,14 +9190,21 @@ namespace dxvk {
+ 
+     uint32_t threshold = (m_d3d9Options.textureMemory / 4) * 3;
+ 
++    // Unmapping is slow, so only do a little in each frame unless
++    // there is really too much in the address space.
++    bool limited = mappedMemory < uint32_t(m_d3d9Options.textureMemory) / 2u * 3u;
++
+     auto iter = m_mappedTextures.leastRecentlyUsedIter();
+-    while (m_memoryAllocator.getStats().memoryMapped >= threshold && iter != m_mappedTextures.leastRecentlyUsedEndIter()) {
++    while ((!limited || m_unmapsLeft) && m_memoryAllocator.getStats().memoryMapped >= threshold && iter != m_mappedTextures.leastRecentlyUsedEndIter()) {
+       if (unlikely((*iter)->IsAnySubresourceLocked() != 0)) {
+         iter++;
+         continue;
+       }
+       (*iter)->UnmapData();
+ 
++      if (m_unmapsLeft)
++        m_unmapsLeft -= 1u;
++
+       iter = m_mappedTextures.remove(iter);
+     }
+ #endif
+diff --git a/src/d3d9/d3d9_device.h b/src/d3d9/d3d9_device.h
+index ce62183..11f44e3 100644
+--- a/src/d3d9/d3d9_device.h
++++ b/src/d3d9/d3d9_device.h
+@@ -209,6 +209,23 @@ namespace dxvk {
+     uint16_t instanced = 0;
+   };
+ 
++  // How the contents of managed textures got to the GPU. Times are in
++  // microseconds. Only written by the thread that uses the device.
++  struct D3D9UploadStats {
++    uint32_t size;
++    uint32_t ahead;         // textures that were ready before their first draw
++    uint32_t aheadParts;
++    uint32_t aheadTime;
++    uint32_t longestAhead;
++    uint32_t atDraw;        // textures that had to be uploaded by a draw
++    uint32_t atDrawTime;
++    uint32_t frameDraw;     // time of the current frame spent on those
++    uint32_t longestDraw;   // and of the worst frame
++    uint32_t pending;
++  };
++
++  extern D3D9UploadStats g_uploadStats;
++
+   class D3D9DeviceEx final : public ComObjectClamp<IDirect3DDevice9Ex> {
+     constexpr static uint32_t DefaultFrameLatency = 3;
+     constexpr static uint32_t MaxFrameLatency     = 20;
+@@ -943,6 +960,15 @@ namespace dxvk {
+ 
+     void UploadManagedTextures(uint32_t mask);
+ 
++    /**
++     * \brief Uploads managed textures before they are used for the first time
++     *
++     * Called once per frame. Textures would otherwise all be uploaded by the
++     * first draw that uses them, which makes for one very long frame when a
++     * new part of the map comes into view.
++     */
++    void UploadPendingTextures();
++
+     void GenerateTextureMips(uint32_t mask);
+ 
+     void MarkTextureMipsDirty(D3D9CommonTexture* pResource);
+@@ -1125,6 +1151,11 @@ namespace dxvk {
+      */
+     void RemoveMappedTexture(D3D9CommonTexture* pTexture);
+ 
++    /**
++     * \brief Stops uploading a managed texture ahead of its first use
++     */
++    void RemovePendingUpload(D3D9CommonTexture* pTexture);
++
+     /**
+      * \brief Returns whether the device is currently recording a StateBlock
+      */
+@@ -1681,6 +1712,10 @@ namespace dxvk {
+     lru_list<D3D9CommonTexture*>    m_mappedTextures;
+ #endif
+ 
++    lru_list<D3D9CommonTexture*>    m_pendingUploads;
++    dxvk::high_resolution_clock::time_point m_lastPresent = { };
++    uint32_t                        m_unmapsLeft = 4u;
++
+     dxvk::mutex                     m_constantLayoutMutex;
+     std::unordered_set<D3D9ConstantBufferCopy,
+       DxvkHash, DxvkEq>             m_constantLayouts;
 diff --git a/src/d3d9/d3d9_main.cpp b/src/d3d9/d3d9_main.cpp
-index 3fe778a..a6579fb 100644
+index 3fe778a..c96f919 100644
 --- a/src/d3d9/d3d9_main.cpp
 +++ b/src/d3d9/d3d9_main.cpp
 @@ -1,4 +1,5 @@
@@ -60,7 +298,7 @@ index 3fe778a..a6579fb 100644
  
  #include "d3d9_interface.h"
  #include "d3d9_shader_validator.h"
-@@ -28,6 +29,19 @@ namespace dxvk {
+@@ -28,6 +29,29 @@ namespace dxvk {
  
  extern "C" {
  
@@ -75,6 +313,16 @@ index 3fe778a..a6579fb 100644
 +
 +    if (stats && stats->size >= sizeof(dxvk::DxvkReserveStats))
 +      dxvk::DxvkFramePacer::get().getStats(*stats);
++  }
++
++  // How much was uploaded ahead of the first use, for the log
++  DLLEXPORT void __cdecl ArkhamSmoothUploads(dxvk::D3D9UploadStats* stats) {
++    uint32_t size = stats ? stats->size : 0u;
++
++    if (size >= sizeof(dxvk::D3D9UploadStats)) {
++      *stats = dxvk::g_uploadStats;
++      stats->size = size;
++    }
 +  }
 +
    DLLEXPORT IDirect3D9* __stdcall Direct3DCreate9(UINT nSDKVersion) {
@@ -904,3 +1152,6 @@ index fc20fcd..70517bf 100644
      void addChunk(size_t minSize);
  
      void freeChunk(uint32_t index);
+diff --git a/subprojects/.wraplock b/subprojects/.wraplock
+new file mode 100644
+index 0000000..e69de29

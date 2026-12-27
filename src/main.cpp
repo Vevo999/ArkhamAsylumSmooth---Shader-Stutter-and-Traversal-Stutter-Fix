@@ -233,7 +233,7 @@ static HANDLE OpenPatchedIni(const wchar_t* path, DWORD access, DWORD share) {
     if (user) {
         // What the launcher chose, for the log and for the parts that need to know the limit.
         const std::string smooth = IniValue(text, "bSmoothFrameRate"), most = IniValue(text, "MaxSmoothedFrameRate");
-        LimiterGameSetting(!smooth.empty() && (smooth[0] == 'T' || smooth[0] == 't' || smooth[0] == '1') ? atof(most.c_str()) : 0);
+        LimiterGameSetting(atof(most.c_str()));   // the game was seen to follow it with bSmoothFrameRate off too
         static std::string last;
         const std::string now = "launcher: bSmoothFrameRate=" + smooth + " MaxSmoothedFrameRate=" + most + " PhysXLevel=" + IniValue(text, "PhysXLevel") + " bPhysXuseGRB=" + IniValue(text, "bPhysXuseGRB");
         if (now != last) { last = now; LogLine("%s", now.c_str()); }
@@ -586,7 +586,7 @@ static void Start(HMODULE self) {
     // In a folder that only the administrator can change, the log goes to the state folder.
     std::wstring logDir = StateDir(g_dir) == g_dir + kHelperDir ? g_dir : StateDir(g_dir);
     StatsInit(logDir + L"ArkhamSmooth.log", GetCurrentThreadId(), g_cfg.log);
-    LogLine("ArkhamSmooth para Arkham Asylum 0.3.11 FpsCap=%u VrrMargin=%u LowLatency=%d VSync=%d SubtitleScale=%u LoadSliceUs=%u FastEvents=%d GcThreads=%u Prefetch=%d MemoryCache=%dMB", g_cfg.fpsCap, g_cfg.vrrMargin, g_cfg.lowLatency, g_cfg.vsync, g_cfg.subtitleScale, g_cfg.loadSliceUs, g_cfg.fastEvents, g_cfg.gcThreads, g_cfg.prefetch, g_cfg.memoryCache ? g_cfg.memoryCacheMB : 0);
+    LogLine("ArkhamSmooth para Arkham Asylum 0.3.12 FpsCap=%u VrrMargin=%u LowLatency=%d VSync=%d SubtitleScale=%u LoadSliceUs=%u FastEvents=%d GcThreads=%u Prefetch=%d MemoryCache=%dMB", g_cfg.fpsCap, g_cfg.vrrMargin, g_cfg.lowLatency, g_cfg.vsync, g_cfg.subtitleScale, g_cfg.loadSliceUs, g_cfg.fastEvents, g_cfg.gcThreads, g_cfg.prefetch, g_cfg.memoryCache ? g_cfg.memoryCacheMB : 0);
 
     StatsDetail(g_cfg.hitchDetail);
     if (OnWine()) LogLine("sistema: Wine ou Proton");

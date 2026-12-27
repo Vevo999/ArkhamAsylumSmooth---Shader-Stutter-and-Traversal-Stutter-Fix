@@ -45,6 +45,7 @@ int main() {
     { LagRule r; LONGLONG t = 0; int i = 0; while (r.Next(400, 1000, t += 1000, 1000000) && i < 1000) i++; CHECK(i >= 60 && i < 100 && !r.overlap);
       i = 0; while (!r.Next(980, 1000, t += 1000, 1000000) && i < 1000) i++; CHECK(i < 200 && r.overlap);
       i = 0; while (r.Next(400, 1000, t += 1000, 1000000) && i < 100000) i++; CHECK(i > 4500 && !r.overlap); }
+    { LagRule r; LONGLONG t = 0; while (r.Next(400, 1000, t += 1000, 1000000)) {} r.Hold(t + 3000000); const LONGLONG held = t; CHECK(r.overlap); while (r.Next(400, 1000, t += 1000, 1000000)) {} CHECK(t - held >= 3000000 && t - held < 3200000); }
     { LagRule r; for (int i = 0; i < 500; i++) r.Next(990, 1000, i * 1000, 1000000); CHECK(r.overlap); }      // a slow PC keeps the game's way
     // Finding code: once, with addresses left out, up to the last byte.
     { const BYTE c[] = {1, 0xE8, 9, 9, 9, 9, 7, 0xE8, 1, 2, 3, 4, 8}; CHECK(FindCode(c, 13, "E8????????07") == 2 && FindCode(c, 13, "E8????????08") == 8 && !FindCode(c, 13, "E8????????") && !FindCode(c, 12, "E8????????08") && !FindCode(c, 13, "E8????????09")); }

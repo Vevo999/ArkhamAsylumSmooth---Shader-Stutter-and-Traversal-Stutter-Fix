@@ -70,6 +70,10 @@ volatile LONG g_slowSeconds;
 
 // Matches DxvkReserveStats in our DXVK build.
 struct PacerStats { UINT32 size, presents, late, stalls; UINT64 longest, waitSum; UINT32 uneven, reserved; };
+// Matches D3D9UploadStats there.
+struct UploadStats { UINT32 size, ahead, aheadParts, aheadTime, longestAhead, atDraw, atDrawTime, frameDraw, longestDraw, pending; };
+typedef void(__cdecl* UploadsFn)(UploadStats* stats);
+UploadsFn volatile g_uploads;
 typedef void(__cdecl* PacerFn)(UINT32 mode, UINT64 interval, PacerStats* stats);
 PacerFn volatile g_pacer;
 PacerStats g_stats;
@@ -140,6 +144,7 @@ void LimiterInit(unsigned fpsCap, unsigned vrrMargin) {
 }
 
 void LimiterRenderer(HMODULE d3d9) {
+    g_uploads = (UploadsFn)(void*)GetProcAddress(d3d9, "ArkhamSmoothUploads");
     PacerFn f = (PacerFn)(void*)GetProcAddress(d3d9, "ArkhamSmoothReserve");
     if (!f || !g_cap) return;
     f(3, g_interval, nullptr);
@@ -398,6 +403,12 @@ void LimiterReport() {
     LogLine("limitador: %ld quadros de %ld exibidos, %ld no ritmo do limite, espera media %.1f ms, %ld segundos abaixo do limite, %ld fora do laco principal, %ld consultas repetidas evitadas",
             g_accepted, g_presents, g_onTime, g_onTime ? g_waited * 1000.0 / g_freq / g_onTime : 0, g_slowSeconds, g_missed, g_skipped);
     if (!g_cap) LogLine("limite do launcher: o jogo esperou em %ld quadros, %.1f ms em media; %ld esperas puladas em telas de carregamento", g_gameWaits, g_gameWaits ? g_gameWaited * 1000 / g_gameWaits : 0, g_gameSkips);
+    if (g_uploads) {
+        UploadStats u = {sizeof(u), 0, 0, 0, 0, 0, 0, 0, 0, 0};
+        g_uploads(&u);
+        LogLine("texturas enviadas a placa antes de aparecer: %u (%u partes) em %.1f ms, maior %.2f ms por quadro, %u na fila; na hora de desenhar: %u em %.1f ms, ate %.2f ms num quadro",
+                u.ahead, u.aheadParts, u.aheadTime / 1000.0, u.longestAhead / 1000.0, u.pending, u.atDraw, u.atDrawTime / 1000.0, u.longestDraw / 1000.0);
+    }
     if (g_videoRounds) LogLine("voltas do jogo sem espera em telas de carregamento: %ld", g_videoRounds);
     if (g_onTime)
         LogLine("precisao do limite: erro medio %.4f ms, maior %.3f ms, %ld de %ld esperas com mais de 0,1 ms",

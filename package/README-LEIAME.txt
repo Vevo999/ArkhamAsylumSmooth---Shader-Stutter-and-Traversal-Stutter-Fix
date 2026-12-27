@@ -1,4 +1,4 @@
-ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.11
+ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.12
 ==========================================================
 (English below)
 
@@ -24,9 +24,15 @@ A DLL olha o PC e se ajusta sozinha:
 - Outra versao do executavel (GOG, Epic): os pontos do codigo sao procurados. O que nao for
   encontrado fica desligado, sem impedir o jogo de abrir.
 Linux e Steam Deck: opcao de inicializacao WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-As versoes ate a 0.3.10 foram jogadas em um unico PC, com Windows. A 0.3.11 so foi
+As versoes ate a 0.3.11 foram jogadas em um unico PC, com Windows. A 0.3.12 so foi
 testada em simulador, com um programa no lugar do jogo. Veja
 ArkhamSmooth.log se algo falhar.
+
+NOVO NA 0.3.12
+- As texturas de uma sala nova vao para a placa de video antes de aparecer, um pouco por quadro.
+  Antes iam todas no quadro em que apareciam, o que dava um engasgo ao chegar em portas. Copie
+  tambem o d3d9.dll novo.
+- O modo de latencia baixa espera 3 segundos depois de cada carregamento para voltar.
 
 NOVO NA 0.3.11
 - Sem limite de fps nosso (FpsCap=0): vale o do launcher, com o limitador do proprio jogo. Copie
@@ -147,9 +153,15 @@ The DLL looks at the PC and adapts:
 - Another version of the exe (GOG, Epic): the places in the code are searched for. What is not
   found stays off, and the game still opens.
 Linux and Steam Deck: launch option WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-Versions up to 0.3.10 were played on a single PC, with Windows. 0.3.11 was only tested in
+Versions up to 0.3.11 were played on a single PC, with Windows. 0.3.12 was only tested in
 a simulator, with a small program in place of the game. See
 ArkhamSmooth.log if something fails.
+
+NEW IN 0.3.12
+- The textures of a new room go to the video card before they are seen, a little in each frame.
+  They all went in the frame that first showed them, which made a stutter when arriving at doors.
+  Copy the new d3d9.dll too.
+- The low latency mode waits 3 seconds after each loading before it comes back.
 
 NEW IN 0.3.11
 - No fps cap of ours (FpsCap=0): the launcher's counts, with the game's own limiter. Copy the new

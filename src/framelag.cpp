@@ -10,6 +10,7 @@ bool g_on, g_ready, g_tried;
 LagRule g_rule;
 LONGLONG g_freq;
 LONG g_direct, g_overlapped, g_changes;
+bool g_last = true;
 }
 
 bool LagRule::Next(LONGLONG busy, LONGLONG interval, LONGLONG now, LONGLONG frequency) {
@@ -34,6 +35,17 @@ bool LagRule::Next(LONGLONG busy, LONGLONG interval, LONGLONG now, LONGLONG freq
     return overlap;
 }
 
+void LagRule::Hold(LONGLONG until) {
+    retryAt = std::max(retryAt, until);
+    if (overlap) return;
+    overlap = true;
+    frames = 0;
+}
+
+void FrameLagStreaming() {
+    if (g_ready) g_rule.Hold(Now() + 3 * g_freq);
+}
+
 void FrameLagInit(bool enabled) {
     LARGE_INTEGER f; QueryPerformanceFrequency(&f);
     g_freq = f.QuadPart;
@@ -52,7 +64,8 @@ void FrameLagFrame(LONGLONG busy, LONGLONG interval) {
         if (g_ready && !*g_switch) g_ready = false;
     }
     if (!g_ready || !interval) return;
-    const bool before = g_rule.overlap, want = g_rule.Next(busy, interval, Now(), g_freq);
+    const bool before = g_last, want = g_rule.Next(busy, interval, Now(), g_freq);
+    g_last = want;
     if (want != before) g_changes++;
     ++(want ? g_overlapped : g_direct);
     if (*g_switch != (want ? 1 : 0)) *g_switch = want ? 1 : 0;

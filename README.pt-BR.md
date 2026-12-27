@@ -10,11 +10,11 @@ Uma DLL que reduz os engasgos do Batman: Arkham Asylum GOTY no PC, com tela chei
 
 ### [⬇ Windows: ArkhamAsylumSmooth-Windows.zip](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/raw/main/download/ArkhamAsylumSmooth-Windows.zip)
 
-Versão 0.3.11, 4 MB. Para atualizar, extraia por cima da versão antiga, inclusive o `ArkhamSmooth.ini`.
+Versão 0.3.12, 4 MB. Para atualizar, extraia por cima da versão antiga, inclusive o `ArkhamSmooth.ini`.
 
 ### [⬇ Linux e Steam Deck: ArkhamAsylumSmooth-Linux.zip](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/raw/main/download/ArkhamAsylumSmooth-Linux.zip)
 
-Versão 0.3.11, 4 MB. **Ainda não testada com o jogo real no Linux**: veja [Linux e Steam Deck](#linux-e-steam-deck).
+Versão 0.3.12, 4 MB. **Ainda não testada com o jogo real no Linux**: veja [Linux e Steam Deck](#linux-e-steam-deck).
 
 > [!WARNING]
 > **Use um limitador de fps só: o do launcher.** Desligue os limites do RivaTuner (RTSS), do Special K, do painel da NVIDIA ou da AMD e de qualquer outro programa, porque dois juntos se atrapalham.
@@ -33,7 +33,7 @@ Versão 0.3.11, 4 MB. **Ainda não testada com o jogo real no Linux**: veja [Lin
 A preparação dos shaders precisa de um driver de vídeo [compatível com o DXVK](https://github.com/doitsujin/dxvk/wiki/Driver-support). Sem ele, o ArkhamSmooth usa o DirectX do Windows e segue sem essa parte.
 
 > [!NOTE]
-> **O ArkhamSmooth só rodou no jogo real em um PC**, até a versão 0.3.10; a 0.3.11 só foi testada em simulador. Esse PC: Windows, versão da Steam, Ryzen 7 9800X3D e RTX 5090. Nele, a tela cheia em janela funciona e o registro mostrou o G-Sync ativo na janela. Outros PCs só foram testados em simulador, com um pequeno programa no lugar do jogo. Conte como foi em [Issues](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/issues).
+> **O ArkhamSmooth só rodou no jogo real em um PC**, até a versão 0.3.11; a 0.3.12 só foi testada em simulador. Esse PC: Windows, versão da Steam, Ryzen 7 9800X3D e RTX 5090. Nele, a tela cheia em janela funciona e o registro mostrou o G-Sync ativo na janela. Outros PCs só foram testados em simulador, com um pequeno programa no lugar do jogo. Conte como foi em [Issues](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/issues).
 
 ## Tela cheia em janela e G-Sync
 
@@ -86,6 +86,7 @@ O ArkhamSmooth define estas opções no lugar do launcher. Mude-as em `ArkhamSmo
 
 - Prepara todos os shaders do jogo antes da primeira partida.
 - Carrega e descarrega áreas em passos menores por quadro, e lê os arquivos do jogo para a RAM com antecedência.
+- Manda as texturas de uma sala nova para a placa de vídeo antes de aparecerem, um pouco por quadro.
 - Desenha as legendas com letras próprias no tamanho real da tela, nítidas em 4K. Alfabetos que essas letras não têm usam as do jogo.
 - Tem um limitador de fps próprio, opcional, que acompanha os Hz do monitor (`FpsCap=1000`).
 - Diminui o atraso dos controles: tira um quadro da fila quando o PC tem folga e desliga a suavização do mouse.
