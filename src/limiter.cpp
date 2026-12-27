@@ -74,6 +74,7 @@ struct PacerStats { UINT32 size, presents, late, stalls; UINT64 longest, waitSum
 struct UploadStats { UINT32 size, ahead, aheadParts, aheadTime, longestAhead, atDraw, atDrawTime, frameDraw, longestDraw, pending; };
 typedef void(__cdecl* UploadsFn)(UploadStats* stats);
 UploadsFn volatile g_uploads;
+bool g_external;
 typedef void(__cdecl* PacerFn)(UINT32 mode, UINT64 interval, PacerStats* stats);
 PacerFn volatile g_pacer;
 PacerStats g_stats;
@@ -127,10 +128,11 @@ void SleepUntil(LONGLONG target) {
 }
 }
 
-void LimiterInit(unsigned fpsCap, unsigned vrrMargin) {
+void LimiterInit(unsigned fpsCap, unsigned vrrMargin, bool external) {
     LARGE_INTEGER f; QueryPerformanceFrequency(&f);
     g_freq = f.QuadPart;
-    g_cap = fpsCap; g_margin = vrrMargin;
+    g_external = external;
+    g_cap = external ? 0 : fpsCap; g_margin = vrrMargin;
     if (g_cap) g_interval = (LONG)(g_freq / LimiterFps(g_cap, g_margin, 0, false));   // until the monitor is known
     // Windows 10 1803 and later. The timer usually wakes within half a millisecond, but
     // under load it can take more than one, so the last two are spent looking at the clock.
@@ -266,7 +268,7 @@ bool LimiterFrame(const QueueLook& look) {
     g_startPresents = presents;
     g_accepted++;
     InterlockedIncrement(&g_rounds);
-    if (g_accepted == 1) { if (g_cap) TurnOffGameLimit(); else WatchGameLimit(); }
+    if (g_accepted == 1) { if (g_cap || g_external) TurnOffGameLimit(); else WatchGameLimit(); }
     return true;
 }
 
@@ -349,8 +351,10 @@ LONG LimiterPace() {
 
 void LimiterGameSetting(double fps) {
     LARGE_INTEGER f; QueryPerformanceFrequency(&f);
-    g_launcher = fps >= 1 ? (LONG)(f.QuadPart / fps) : 0;
+    g_launcher = fps >= 1 && !g_external ? (LONG)(f.QuadPart / fps) : 0;
 }
+
+bool LimiterExternal() { return g_external; }
 
 LONG LimiterSlowSeconds() { return g_slowSeconds; }
 
@@ -402,7 +406,8 @@ void LimiterReport() {
     if (!g_accepted) return;
     LogLine("limitador: %ld quadros de %ld exibidos, %ld no ritmo do limite, espera media %.1f ms, %ld segundos abaixo do limite, %ld fora do laco principal, %ld consultas repetidas evitadas",
             g_accepted, g_presents, g_onTime, g_onTime ? g_waited * 1000.0 / g_freq / g_onTime : 0, g_slowSeconds, g_missed, g_skipped);
-    if (!g_cap) LogLine("limite do launcher: o jogo esperou em %ld quadros, %.1f ms em media; %ld esperas puladas em telas de carregamento", g_gameWaits, g_gameWaits ? g_gameWaited * 1000 / g_gameWaits : 0, g_gameSkips);
+    if (g_external) LogLine("limite de fps: o de outro programa; RivaTuner %s", GetModuleHandleW(L"RTSSHooks.dll") ? "dentro do jogo" : "nao encontrado no jogo");
+    else if (!g_cap) LogLine("limite do launcher: o jogo esperou em %ld quadros, %.1f ms em media; %ld esperas puladas em telas de carregamento", g_gameWaits, g_gameWaits ? g_gameWaited * 1000 / g_gameWaits : 0, g_gameSkips);
     if (g_uploads) {
         UploadStats u = {sizeof(u), 0, 0, 0, 0, 0, 0, 0, 0, 0};
         g_uploads(&u);

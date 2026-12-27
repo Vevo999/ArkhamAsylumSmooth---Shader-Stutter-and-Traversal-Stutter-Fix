@@ -1,4 +1,5 @@
 #include "loadslice.h"
+#include "framelag.h"
 #include "frameparts.h"
 #include "gamecode.h"
 #include "limiter.h"
@@ -33,6 +34,7 @@ double g_cyclesPerUs;
 LONG g_slices, g_over4, g_hurries;
 unsigned long long g_sum;
 DWORD g_longest;
+const int* g_packages;                    // how many are being loaded in the background
 volatile double g_stepMs = 5;             // read by the game's code
 int g_steps;
 
@@ -143,6 +145,7 @@ static void Install() {
     const DWORD site = PlaceOf(P_LOAD_CALL), loader = PlaceOf(P_LOADER);
     if (site && loader && LoadSlicePatch(base + site + 12, base + loader)) {
         g_state = "ligada";
+        g_packages = (const int*)(base + AddressIn(loader + 7));   // mov eax, [count]
         float value = 0;
         ReadProcessMemory(GetCurrentProcess(), base + AddressIn(site + 2), &value, 4, nullptr);
         LogLine("carga em fatias menores ligada: %.1f ms por quadro, o jogo usa %.1f", LoadSliceLimit * 1000, value * 1000);
@@ -191,6 +194,7 @@ void LoadSliceFrame() {
 void LoadSliceStart() {
     if (!g_limitUs || !LoadSliceTarget) return;
     LoadWaitSpins = g_free;
+    if (g_packages && *g_packages > 0) FrameLagStreaming();
     g_givenUs = g_free ? kGameUs : PartsBudgetUs((unsigned)g_nowUs);
     SetLimit(g_givenUs);
 }

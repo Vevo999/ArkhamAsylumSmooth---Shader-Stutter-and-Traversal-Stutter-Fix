@@ -9,7 +9,7 @@ void FrameLagInit(bool enabled);
 // wait; interval: how long it may take. Both in ticks. interval 0 = no limit.
 void FrameLagFrame(LONGLONG busy, LONGLONG interval);
 // The game is loading, adding an area or cleaning its memory: such frames are uneven, and the
-// overlap hides much of that, so it stays on for a while.
+// overlap hides much of that, so it goes on at once and stays for a while. Main thread.
 void FrameLagStreaming();
 void FrameLagReport();
 

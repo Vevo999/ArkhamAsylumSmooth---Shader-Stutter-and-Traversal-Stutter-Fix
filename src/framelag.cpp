@@ -43,7 +43,10 @@ void LagRule::Hold(LONGLONG until) {
 }
 
 void FrameLagStreaming() {
-    if (g_ready) g_rule.Hold(Now() + 3 * g_freq);
+    if (!g_ready) return;
+    g_rule.Hold(Now() + 8 * g_freq);
+    // The game looks at it at the end of the frame, so this one counts already.
+    if (!*g_switch) *g_switch = 1;
 }
 
 void FrameLagInit(bool enabled) {

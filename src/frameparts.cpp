@@ -1,5 +1,6 @@
 #include "frameparts.h"
 #include "framelag.h"
+#include "limiter.h"
 #include "loadslice.h"
 #include "stats.h"
 #include <algorithm>
@@ -23,14 +24,15 @@ LONGLONG Frequency() {
 }
 }
 
-void PartAdd(FramePart part, LONGLONG ticks) { g_now[part] += ticks; }
+void PartAdd(FramePart part, LONGLONG ticks) {
+    g_now[part] += ticks;
+    if (g_now[part] > Frequency() / 5000) FrameLagStreaming();
+}
 
 void PartsEnd(LONGLONG start, LONGLONG end, LONGLONG interval) {
     Frame& f = g_frames[g_count % kFrames];
     f.start = start; f.end = end;
-    LONGLONG own = end - start, all = 0;
-    for (LONGLONG p : g_now) all += p;
-    if (all > Frequency() / 5000) FrameLagStreaming();
+    LONGLONG own = end - start;
     for (int i = 0; i < PARTS; i++) { f.parts[i] = g_now[i]; own -= g_now[i]; g_now[i] = 0; }
     InterlockedIncrement(&g_count);
     g_interval = interval;
@@ -50,7 +52,9 @@ unsigned PartsBudgetUs(unsigned most) {
     const double us = 1e6 / Frequency();
     LONGLONG used = 0;
     for (LONGLONG p : g_now) used += p;
-    return PartsBudgetFor(most, g_interval * us, g_usual * us, used * us + LoadSliceNowUs());
+    // Another program's limit makes the game wait inside the frame, which would count as work.
+    const double usual = LimiterExternal() ? std::min<double>(g_usual, g_interval * 0.4) : g_usual;
+    return PartsBudgetFor(most, g_interval * us, usual * us, used * us + LoadSliceNowUs());
 }
 
 void PartsLate(LONGLONG from, LONGLONG to, LONGLONG interval, char* text, int size) {

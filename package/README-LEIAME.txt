@@ -1,4 +1,4 @@
-ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.13
+ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.14
 ==========================================================
 (English below)
 
@@ -7,7 +7,7 @@ INSTALAR
 2. Abra a pasta Binaries, onde esta o ShippingPC-BmGame.exe.
 3. Se ja existir um d3d9.dll ou dinput8.dll ali, guarde uma copia fora da pasta.
 4. Extraia tudo deste zip dentro de Binaries, por cima.
-5. Desligue qualquer outro limitador de fps: RivaTuner, Special K, painel da NVIDIA ou da AMD.
+5. Use um limitador de fps so: o do launcher ou, com ExternalLimiter=1, o do RivaTuner.
 6. Abra o jogo como sempre, inclusive pelo Advanced Launcher.
 
 Na primeira vez aparece uma janela que prepara todos os shaders. Deixe terminar: o jogo abre
@@ -24,9 +24,15 @@ A DLL olha o PC e se ajusta sozinha:
 - Outra versao do executavel (GOG, Epic): os pontos do codigo sao procurados. O que nao for
   encontrado fica desligado, sem impedir o jogo de abrir.
 Linux e Steam Deck: opcao de inicializacao WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-As versoes ate a 0.3.12 foram jogadas em um unico PC, com Windows. A 0.3.13 so foi
+As versoes ate a 0.3.12 foram jogadas em um unico PC, com Windows. A 0.3.14 so foi
 testada em simulador, com um programa no lugar do jogo. Veja
 ArkhamSmooth.log se algo falhar.
+
+NOVO NA 0.3.14
+- ExternalLimiter=1 desliga o limite do launcher e o nosso, para quem limita o fps com o RivaTuner
+  ou outro programa. Nesse caso o modo de latencia baixa quase nao entra.
+- O modo de latencia baixa sai no mesmo quadro em que uma area comeca a carregar, e volta depois de
+  8 segundos sem carga.
 
 NOVO NA 0.3.13
 - Ao carregar uma area, o jogo as vezes girava a toa na thread principal, esperando outras threads,
@@ -141,7 +147,7 @@ INSTALL
 2. Open the Binaries folder, where ShippingPC-BmGame.exe is.
 3. If there is a d3d9.dll or dinput8.dll already, keep a copy outside the folder.
 4. Extract everything in this zip into Binaries.
-5. Turn off every other fps limiter: RivaTuner, Special K, the NVIDIA or AMD panel.
+5. Use one fps limiter only: the launcher's or, with ExternalLimiter=1, the one in RivaTuner.
 6. Start the game as usual, from the Advanced Launcher too.
 
 The first time, a window prepares all shaders. Let it finish: the game then opens by itself. It
@@ -157,9 +163,15 @@ The DLL looks at the PC and adapts:
 - Another version of the exe (GOG, Epic): the places in the code are searched for. What is not
   found stays off, and the game still opens.
 Linux and Steam Deck: launch option WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-Versions up to 0.3.12 were played on a single PC, with Windows. 0.3.13 was only tested in
+Versions up to 0.3.12 were played on a single PC, with Windows. 0.3.14 was only tested in
 a simulator, with a small program in place of the game. See
 ArkhamSmooth.log if something fails.
+
+NEW IN 0.3.14
+- ExternalLimiter=1 turns off the launcher's fps limit and ours, for those who limit the fps with
+  RivaTuner or another program. The low latency mode is then hardly ever active.
+- The low latency mode goes off in the same frame in which an area starts to load, and comes back
+  after 8 seconds without loading.
 
 NEW IN 0.3.13
 - While loading an area, the game sometimes kept its main thread busy with nothing but waiting for

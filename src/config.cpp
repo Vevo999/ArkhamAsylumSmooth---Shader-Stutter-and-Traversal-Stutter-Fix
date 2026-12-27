@@ -111,6 +111,7 @@ Config ParseConfig(const std::string& text) {
         else if (IEquals(k, "Precompile")) c.precompile = n != 0;
         else if (IEquals(k, "AsyncPipelines")) c.asyncPipelines = n != 0;
         else if (IEquals(k, "FpsCap")) c.fpsCap = n;
+        else if (IEquals(k, "ExternalLimiter")) c.externalLimiter = n != 0;
         else if (IEquals(k, "VrrMargin")) c.vrrMargin = n;
         else if (IEquals(k, "ExclusiveFullscreen")) c.exclusiveFullscreen = n != 0;
         else if (IEquals(k, "BorderlessWindow")) c.borderlessWindow = n != 0;

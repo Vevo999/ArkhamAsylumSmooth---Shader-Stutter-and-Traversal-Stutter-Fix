@@ -10,14 +10,14 @@ A DLL that reduces stutter in Batman: Arkham Asylum GOTY on PC, with borderless 
 
 ### [⬇ Windows: ArkhamAsylumSmooth-Windows.zip](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/raw/main/download/ArkhamAsylumSmooth-Windows.zip)
 
-Version 0.3.13, 4 MB. To update, extract it over the old version, `ArkhamSmooth.ini` included.
+Version 0.3.14, 4 MB. To update, extract it over the old version, `ArkhamSmooth.ini` included.
 
 ### [⬇ Linux and Steam Deck: ArkhamAsylumSmooth-Linux.zip](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/raw/main/download/ArkhamAsylumSmooth-Linux.zip)
 
-Version 0.3.13, 4 MB. **Not yet tested with the real game on Linux**: see [Linux and Steam Deck](#linux-and-steam-deck).
+Version 0.3.14, 4 MB. **Not yet tested with the real game on Linux**: see [Linux and Steam Deck](#linux-and-steam-deck).
 
 > [!WARNING]
-> **Use one fps limiter only: the one in the launcher.** Turn off limits in RivaTuner (RTSS), Special K, the NVIDIA or AMD panel and any other tool, because two limiters get in each other's way.
+> **Use one fps limiter only: the one in the launcher.** Turn off limits in RivaTuner (RTSS), Special K, the NVIDIA or AMD panel and any other tool, because two limiters get in each other's way. To use the one in RivaTuner instead, set `ExternalLimiter=1` in `ArkhamSmooth.ini`, which turns off the launcher's.
 
 > [!IMPORTANT]
 > **Wait for the shaders the first time.** A window prepares all 32,413 of the game's shaders before the game opens. Let it finish, and the game opens by itself. It runs again after a video driver update.
@@ -33,7 +33,7 @@ Version 0.3.13, 4 MB. **Not yet tested with the real game on Linux**: see [Linux
 The shader preparation needs a video driver that [DXVK supports](https://github.com/doitsujin/dxvk/wiki/Driver-support). Without one, ArkhamSmooth uses the DirectX of Windows and goes on without that part.
 
 > [!NOTE]
-> **ArkhamSmooth has run in the real game on one PC only**, up to version 0.3.12; 0.3.13 has only been tested in a simulator. That PC: Windows, the Steam version, a Ryzen 7 9800X3D and an RTX 5090. On it, the borderless full screen works and the log showed G-Sync active in the window. Other PCs have only been tested in a simulator, with a small program in place of the game. Reports are welcome in [Issues](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/issues).
+> **ArkhamSmooth has run in the real game on one PC only**, up to version 0.3.12; the versions after it have only been tested in a simulator. That PC: Windows, the Steam version, a Ryzen 7 9800X3D and an RTX 5090. On it, the borderless full screen works and the log showed G-Sync active in the window. Other PCs have only been tested in a simulator, with a small program in place of the game. Reports are welcome in [Issues](https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix/issues).
 
 ## Borderless full screen and G-Sync
 
@@ -74,7 +74,7 @@ ArkhamSmooth decides these settings instead of the launcher. Change them in `Ark
 
 | Setting | With ArkhamSmooth | In `ArkhamSmooth.ini` |
 |---|---|---|
-| Fps limit | The one you set in the launcher. `FpsCap=1000` uses ArkhamSmooth's own limiter instead, 5% below your monitor's Hz | `FpsCap`, `VrrMargin` |
+| Fps limit | The one you set in the launcher. `FpsCap=1000` uses ArkhamSmooth's own limiter instead, 5% below your monitor's Hz. `ExternalLimiter=1` leaves it to RivaTuner or another program | `FpsCap`, `VrrMargin`, `ExternalLimiter` |
 | Full screen | Borderless window | `BorderlessWindow` |
 | VSync | Off. Without G-Sync or FreeSync, set it to 1 if the image tears | `VSync` |
 | Mouse smoothing | Off | `DirectMouse` |

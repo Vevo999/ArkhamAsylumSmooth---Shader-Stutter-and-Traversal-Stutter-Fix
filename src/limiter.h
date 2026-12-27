@@ -5,7 +5,9 @@
 // before the game reads its input, so that it does not add control delay. The
 // DXVK build that comes with this DLL then evens out what is left just before a
 // frame goes to the screen.
-void LimiterInit(unsigned fpsCap, unsigned vrrMargin);
+// external: another program limits the frame rate, so neither the game nor this does.
+void LimiterInit(unsigned fpsCap, unsigned vrrMargin, bool external = false);
+bool LimiterExternal();
 void LimiterRenderer(HMODULE d3d9);     // lets DXVK even out the frames
 void LimiterWindow(HWND w);              // the window whose monitor sets the limit
 HWND LimiterGameWindow();

@@ -229,7 +229,7 @@ static HANDLE OpenPatchedIni(const wchar_t* path, DWORD access, DWORD share) {
         LogLine("ini %ls em formato desconhecido, nao alterado", base);
         return INVALID_HANDLE_VALUE;
     }
-    std::string patched = PatchIni(text, input ? g_cfg.inputOverrides : g_cfg.overrides, user || input, g_cfg.fpsCap != 0);
+    std::string patched = PatchIni(text, input ? g_cfg.inputOverrides : g_cfg.overrides, user || input, g_cfg.fpsCap || g_cfg.externalLimiter);
     if (user) {
         // What the launcher chose, for the log and for the parts that need to know the limit.
         const std::string smooth = IniValue(text, "bSmoothFrameRate"), most = IniValue(text, "MaxSmoothedFrameRate");
@@ -586,7 +586,7 @@ static void Start(HMODULE self) {
     // In a folder that only the administrator can change, the log goes to the state folder.
     std::wstring logDir = StateDir(g_dir) == g_dir + kHelperDir ? g_dir : StateDir(g_dir);
     StatsInit(logDir + L"ArkhamSmooth.log", GetCurrentThreadId(), g_cfg.log);
-    LogLine("ArkhamSmooth para Arkham Asylum 0.3.13 FpsCap=%u VrrMargin=%u LowLatency=%d VSync=%d SubtitleScale=%u LoadSliceUs=%u FastEvents=%d GcThreads=%u Prefetch=%d MemoryCache=%dMB", g_cfg.fpsCap, g_cfg.vrrMargin, g_cfg.lowLatency, g_cfg.vsync, g_cfg.subtitleScale, g_cfg.loadSliceUs, g_cfg.fastEvents, g_cfg.gcThreads, g_cfg.prefetch, g_cfg.memoryCache ? g_cfg.memoryCacheMB : 0);
+    LogLine("ArkhamSmooth para Arkham Asylum 0.3.14 FpsCap=%u ExternalLimiter=%d VrrMargin=%u LowLatency=%d VSync=%d SubtitleScale=%u LoadSliceUs=%u FastEvents=%d GcThreads=%u Prefetch=%d MemoryCache=%dMB", g_cfg.fpsCap, g_cfg.externalLimiter, g_cfg.vrrMargin, g_cfg.lowLatency, g_cfg.vsync, g_cfg.subtitleScale, g_cfg.loadSliceUs, g_cfg.fastEvents, g_cfg.gcThreads, g_cfg.prefetch, g_cfg.memoryCache ? g_cfg.memoryCacheMB : 0);
 
     StatsDetail(g_cfg.hitchDetail);
     if (OnWine()) LogLine("sistema: Wine ou Proton");
@@ -628,12 +628,12 @@ static void Start(HMODULE self) {
     }
     // Also counts the signals of the main thread, which shows when it hangs.
     if (g_cfg.fastEvents || g_cfg.log) PatchImport(k32, "SetEvent", 0, (void*)&Fast_SetEvent);
-    LimiterInit(g_cfg.fpsCap, g_cfg.vrrMargin);
+    LimiterInit(g_cfg.fpsCap, g_cfg.vrrMargin, g_cfg.externalLimiter);
     PatchImport("USER32.dll", "PeekMessageW", 0, (void*)&Hook_PeekMessageW);
     DisableTimerThrottling();
     LoadSliceInit(g_cfg.loadSliceUs);
     FrameLagInit(g_cfg.lowLatency);
-    SmoothTestInit(g_cfg.smoothTest && g_cfg.fpsCap);
+    SmoothTestInit(g_cfg.smoothTest && g_cfg.fpsCap && !g_cfg.externalLimiter);
     SubtitlesInit(g_cfg.subtitleScale);
     UnloadInit(g_cfg.unloadSliceUs);
     PurgeInit(g_cfg.spreadPurge);
