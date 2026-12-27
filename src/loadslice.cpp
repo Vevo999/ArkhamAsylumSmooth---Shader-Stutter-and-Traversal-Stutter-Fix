@@ -48,6 +48,20 @@ extern "C" {
 __attribute__((used)) DWORD LoadSliceTarget;      // the game's function
 __attribute__((used)) float LoadSliceLimit;       // seconds
 __attribute__((used)) DWORD LoadSliceBegin, LoadSliceTook;
+__attribute__((used)) DWORD LoadWaitSpins, LoadWaitCount;    // spin: the game's own way
+
+// The last step of loading hands work to other threads and stops when 20 pieces are under way.
+// The loop around it is not told, so it asks again and again until its time is up: a whole
+// slice of the frame spent on waiting. The other steps that have to wait say "time is up" there
+// (package + 3C, only with a time limit: + 38), which ends the slice. This makes the last one do
+// the same. It takes the place of: pop edi; pop esi; xor eax, eax; pop ebx; mov esp, ebp; pop ebp; ret
+__attribute__((naked, used)) void LoadWaitEnd() {
+    __asm__(
+        "cmpl $0, _LoadWaitSpins\n jne 1f\n"
+        "movl 0x38(%esi), %eax\n cmpl $0, 0x3C(%esi)\n jne 1f\n"
+        "movl %eax, 0x3C(%esi)\n incl _LoadWaitCount\n"
+        "1: popl %edi\n popl %esi\n xorl %eax, %eax\n popl %ebx\n movl %ebp, %esp\n popl %ebp\n ret\n");
+}
 
 // The game's compiler may count on registers the loader leaves alone, so only the time
 // limit changes. The stack on entry: return address, use the limit, limit.
@@ -108,8 +122,23 @@ static void InstallSteps() {
     LogLine("entrada de areas em passos menores: %s%s", known ? "ligada" : "desligada, o jogo tem outro codigo ali", g_single ? ", um objeto por vez" : "");
 }
 
+static void InstallWait() {
+    DWORD at = PlaceOf(P_LOAD_WAIT);
+    if (at) {
+        at += 27;
+        const DWORD offset = (DWORD)(ULONG_PTR)&LoadWaitEnd - (DWORD)(ULONG_PTR)(GameBase() + at + 5);
+        BYTE code[8];
+        memcpy(code, GameBase() + at, 8);
+        code[0] = 0xE9;
+        memcpy(code + 1, &offset, 4);
+        if (!WriteCode8(at, code)) at = 0;
+    }
+    LogLine("carga sem espera na thread principal: %s", at ? "ligada" : "desligada, o jogo tem outro codigo ali");
+}
+
 static void Install() {
     InstallSteps();
+    InstallWait();
     BYTE* base = GameBase();
     const DWORD site = PlaceOf(P_LOAD_CALL), loader = PlaceOf(P_LOADER);
     if (site && loader && LoadSlicePatch(base + site + 12, base + loader)) {
@@ -161,6 +190,7 @@ void LoadSliceFrame() {
 
 void LoadSliceStart() {
     if (!g_limitUs || !LoadSliceTarget) return;
+    LoadWaitSpins = g_free;
     g_givenUs = g_free ? kGameUs : PartsBudgetUs((unsigned)g_nowUs);
     SetLimit(g_givenUs);
 }
@@ -175,4 +205,5 @@ void LoadSliceReport() {
     if (!g_state || !g_slices || g_cyclesPerUs <= 0) return;
     LogLine("carga em fatias menores %s: limite de %.1f ms agora, %ld fatias, %.2f ms em media, maior %.1f ms, %ld acima de 4 ms, %ld vezes no limite do jogo por carga longa",
             g_state, g_nowUs / 1000, g_slices, g_sum / g_cyclesPerUs / 1000 / g_slices, g_longest / g_cyclesPerUs / 1000, g_over4, g_hurries);
+    LogLine("esperas da carga que ficaram para o quadro seguinte: %lu", LoadWaitCount);
 }

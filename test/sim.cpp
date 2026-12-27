@@ -200,6 +200,11 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 5; i++) memcpy(&step[i], V(at[i] + 2), 4);
     CHECK(step[0] != (double*)V(0x1E4AA08) && step[0] == step[4] && *step[0] >= 2 && *step[0] <= 5);
     printf("area step %.2f ms\n", *step[0]);
+    { // Loading that waits for other threads: its last step ends the slice instead of asking again.
+      auto last = (int(__thiscall*)(void*))V(0x56AED0); int package[32]; DWORD* const count = (DWORD*)V(0x26A1C90); const DWORD was = *count; *count = 5; *(int*)V(0x26B21D0) = 20;
+      auto run = [&](int done, int limited, int up) { memset(package, 0, sizeof(package)); package[11] = 5; package[12] = done; package[14] = limited; package[15] = up; return last(package); };
+      CHECK(V(0x56AFF4)[0] == 0xE9); CHECK(run(3, 1, 0) == 0 && package[15] == 1); CHECK(run(3, 0, 0) == 0 && package[15] == 0); CHECK(run(3, 1, 1) == 0 && package[15] == 1); CHECK(run(5, 1, 0) == 1 && package[15] == 0);
+      *count = was; *(int*)V(0x26B21D0) = 0; printf("loading wait checked\n"); }
 
     {
         CHECK(cookFunctions[7] != plainCook);
