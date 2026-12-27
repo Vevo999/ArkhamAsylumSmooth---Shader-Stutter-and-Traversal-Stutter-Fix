@@ -1,4 +1,4 @@
-ArkhamSmooth 0.3.14 for Linux (Proton) - unofficial fan project / projeto de fa, nao oficial
+ArkhamSmooth 0.3.15 for Linux (Proton) - unofficial fan project / projeto de fa, nao oficial
 https://github.com/Vevo999/ArkhamAsylumSmooth---Shader-Stutter-and-Traversal-Stutter-Fix
 
 === ENGLISH ===

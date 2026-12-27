@@ -1,6 +1,7 @@
 #include "unload.h"
 #include "frameparts.h"
 #include "gamecode.h"
+#include "limiter.h"
 #include "loadslice.h"
 #include "stats.h"
 #include <algorithm>
@@ -85,7 +86,13 @@ void Stream(char* world, void* views) {
 }
 }
 
+static int g_waits;
+
 static void __thiscall H_Stream(char* world, void* views) {
+    // When an area comes in, PhysX can hold the frame up for longer than the whole frame should
+    // take. What the area still needs then goes to the next one.
+    static StreamRule rule;
+    if (!LimiterLoadingVideo() && rule.Wait(LimiterFrameTicks(), LimiterPace())) { g_waits++; return; }
     const LONGLONG start = Now();
     LoadStepsStart();
     Stream(world, views);
@@ -109,6 +116,7 @@ void UnloadInstall() {
 }
 
 void UnloadReport() {
+    if (g_waits) LogLine("areas que esperaram o quadro seguinte porque o jogo ja estava atrasado: %d", g_waits);
     if (!g_areas) return;
     const double ms = 1000.0 / g_second;
     LogLine("saida de areas em passos menores %s: %d areas em %d passos, maior %.1f ms, final do jogo em ate %.1f ms, %d objetos, %d devolvidas no meio",

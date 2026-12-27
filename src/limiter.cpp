@@ -354,6 +354,7 @@ void LimiterGameSetting(double fps) {
     g_launcher = fps >= 1 && !g_external ? (LONG)(f.QuadPart / fps) : 0;
 }
 
+LONGLONG LimiterFrameTicks() { return g_frameStart ? Now() - g_frameStart : 0; }
 bool LimiterExternal() { return g_external; }
 
 LONG LimiterSlowSeconds() { return g_slowSeconds; }

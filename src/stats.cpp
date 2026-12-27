@@ -12,6 +12,7 @@
 #include "gcthreads.h"
 #include "clothcache.h"
 #include "unload.h"
+#include "breakables.h"
 #include "config.h"
 #include <cstdarg>
 #include <cstdio>
@@ -69,6 +70,7 @@ void Report(const char* label, const LONG* h, LONG hitches) {
     GcThreadsReport();
     ClothCacheReport();
     UnloadReport();
+    BreakablesReport();
     PurgeReport();
     PartsReport();
 }

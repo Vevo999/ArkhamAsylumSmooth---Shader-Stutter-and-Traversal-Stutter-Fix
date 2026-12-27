@@ -8,6 +8,8 @@
 // external: another program limits the frame rate, so neither the game nor this does.
 void LimiterInit(unsigned fpsCap, unsigned vrrMargin, bool external = false);
 bool LimiterExternal();
+// How long the frame has been running, without the wait before it.
+LONGLONG LimiterFrameTicks();
 void LimiterRenderer(HMODULE d3d9);     // lets DXVK even out the frames
 void LimiterWindow(HWND w);              // the window whose monitor sets the limit
 HWND LimiterGameWindow();

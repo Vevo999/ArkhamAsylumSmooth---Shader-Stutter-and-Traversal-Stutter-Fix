@@ -109,6 +109,7 @@ __attribute__((target("sse2"), noinline)) static void GameLimit() {
     limitStart = now();
 }
 int main(int argc, char** argv) {
+    LoadLibraryExW(L"APEX_Destructible.dll", nullptr, DONT_RESOLVE_DLL_REFERENCES);   // from your own copy of the game, if there
     setvbuf(stdout, 0, _IONBF, 0);
     LARGE_INTEGER q; QueryPerformanceFrequency(&q); freq = q.QuadPart;
     const double seconds = atof(argv[2]); g_shift = argc > 3 ? strtoul(argv[3], 0, 0) : 0;
@@ -202,6 +203,20 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 5; i++) memcpy(&step[i], V(at[i] + 2), 4);
     CHECK(step[0] != (double*)V(0x1E4AA08) && step[0] == step[4] && *step[0] >= (getenv("DXVK_CONFIG") ? 0.7 : 2) && *step[0] <= 5);
     printf("area step %.2f ms\n", *step[0]);
+    { // Breakable things: a buffer is prepared and a block is read in one go, with the same result.
+      std::vector<BYTE> a(4 << 20, 7); BYTE value = 0; DWORD array[3] = {}; CHECK(V(0x9E9E41)[0] == 0xE9);
+      auto fill = [&](int n) { DWORD self = (DWORD)array, to = (DWORD)a.data(), by = (DWORD)&value; static DWORD go; go = (DWORD)V(0x9E9E41); __asm__ __volatile__("pushl %3\n pushl %2\n call 1f\n jmp 2f\n 1: pushl %%esi\n pushl %%edi\n movl %0, %%edi\n movl %2, %%esi\n movl %1, (%%edi)\n movl %4, %%eax\n jmp *%%eax\n 2:" : "+a"(self), "+c"(to), "+d"(n) : "b"(by), "m"(go) : "memory", "cc"); };
+      LONGLONG t = now(); fill(a.size() - 5); const double fillMs = (now() - t) * 1000.0 / freq; bool same = true; for (size_t i = 0; i < a.size(); i++) same = same && a[i] == (i < a.size() - 5 ? 0 : 7); CHECK(same && array[1] == (DWORD)a.data() + a.size() - 5 && array[2] == array[1]); fill(0); CHECK(array[1] == (DWORD)a.data());
+      BYTE* apex = (BYTE*)GetModuleHandleW(L"APEX_Destructible.dll");
+      if (apex && !g_shift) {
+        CHECK(apex[0x223D5] == 0xE9); static DWORD back; DWORD old; VirtualProtect(apex + 0x22400, 8, PAGE_EXECUTE_READWRITE, &old); apex[0x22400] = 0xFF; apex[0x22401] = 0x25; *(DWORD**)(apex + 0x22402) = &back;
+        std::vector<BYTE> data(3 << 20), out(4 << 20); for (BYTE& b : data) b = rand();
+        auto read = [&](DWORD at, DWORD n) { DWORD stream[4] = {0x1FA3F04, (DWORD)data.data(), (DWORD)data.size(), at}, vec[8] = {}; vec[4] = (DWORD)out.data(); std::fill(out.begin(), out.end(), 9); DWORD go = (DWORD)apex + 0x223D5, count = n;
+          __asm__ __volatile__("pushl %%ebp\n subl $0x60, %%esp\n movl $0, 0x1C(%%esp)\n movl %2, 0x34(%%esp)\n movl $1f, %3\n jmp *%%eax\n 1: addl $0x60, %%esp\n popl %%ebp\n" : "+a"(go) : "b"(stream), "c"(count), "m"(back), "S"(vec) : "edx", "edi", "memory", "cc");
+          bool ok = true; DWORD left = at < data.size() ? data.size() - at : 0; for (DWORD i = 0; i < out.size(); i++) ok = ok && out[i] == (i >= n ? 9 : i < left ? data[at + i] : 0); return ok && stream[3] == std::min<DWORD>(at + n, data.size()); };
+        t = now(); CHECK(read(100, 2000000)); const double fast = (now() - t) * 1000.0 / freq; CHECK(read(0, 1) && read(5, 3 * 1024 * 1024 - 5)); CHECK(read(3000000, 1000000)); (void)fast;
+        printf("breakable things checked, fill %.2f ms\n", fillMs);
+      } else printf("no APEX_Destructible.dll here\n"); }
     { // Loading that waits for other threads: its last step ends the slice instead of asking again.
       auto last = (int(__thiscall*)(void*))V(0x56AED0); int package[32]; DWORD* const count = (DWORD*)V(0x26A1C90); const DWORD was = *count; *count = 5; *(int*)V(0x26B21D0) = 20;
       auto run = [&](int done, int limited, int up) { memset(package, 0, sizeof(package)); package[11] = 5; package[12] = done; package[14] = limited; package[15] = up; return last(package); };
@@ -249,7 +264,7 @@ int main(int argc, char** argv) {
         for (int k = 0; k < 5; k++) { cookFunctions[7] = plainCook; *(int*)(*(char**)(parts[k] + 0x1B0) + 0x14C) = *(int*)(*(char**)(parts[k] + 0x1B0) + 0x158) = 0; F_Init(parts[k], &scene); }
         cookFunctions[7] = mine; std::sort(got.begin(), got.end()); std::sort(meshes.begin(), meshes.end()); CHECK(got == meshes && got.size() == 5);
         // An area that leaves: only in the pass of every frame it is split, and one that is wanted back is finished.
-        auto stream = SiteOf<void(__thiscall*)(char*, void*)>(0x8A1567); auto flush = (void(__thiscall*)(char*, void*))V(0x9D0BE0);
+        auto pass = SiteOf<void(__thiscall*)(char*, void*)>(0x8A1567); auto stream = [&](char* w, void* v) { frames(1); pump(); pass(w, v); }; auto flush = (void(__thiscall*)(char*, void*))V(0x9D0BE0);
         static void* actorFunctions[0x240 / 4]; actorFunctions[0x23C / 4] = (void*)&F_End;
         auto area = [&](int id) { char* level = (char*)calloc(1, 0x200); char* st = (char*)calloc(1, 0x100); char** list = (char**)calloc(121, 4); for (int i = 1; i < 121; i++) { list[i] = (char*)calloc(1, 0x100); *(void**)list[i] = actorFunctions; *(DWORD*)(list[i] + 0x30) = i % 2 ? 8 : 0; }
             *(char***)(level + 0x30) = list; *(int*)(level + 0x34) = 121; *(char**)(st + 0x38) = level; *(DWORD*)(st + 0x54) = 1; *(int*)(st + 4) = id; objects->data[id] = st; return st; };

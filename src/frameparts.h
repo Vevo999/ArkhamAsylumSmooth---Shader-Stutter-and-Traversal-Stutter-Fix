@@ -18,3 +18,14 @@ unsigned PartsBudgetFor(unsigned most, double interval, double usual, double use
 // frames between the two moments.
 void PartsLate(LONGLONG from, LONGLONG to, LONGLONG interval, char* text, int size);
 void PartsReport();
+
+// Whether work on areas waits for the next frame because this one is already late. Two frames in a
+// row at most, and then not again for eight, so that a slow PC still gets its areas.
+struct StreamRule {
+    int since = 8, row = 0;
+    bool Wait(LONGLONG spent, LONGLONG interval) {
+        if (interval > 0 && spent * 5 > interval * 6 && (row ? row < 2 : since >= 8)) { row++; since = 0; return true; }
+        row = 0; since++;
+        return false;
+    }
+};

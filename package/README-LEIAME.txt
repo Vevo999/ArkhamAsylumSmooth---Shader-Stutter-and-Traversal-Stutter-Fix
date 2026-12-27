@@ -1,4 +1,4 @@
-ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.14
+ArkhamSmooth para Batman: Arkham Asylum GOTY, versao 0.3.15
 ==========================================================
 (English below)
 
@@ -24,9 +24,14 @@ A DLL olha o PC e se ajusta sozinha:
 - Outra versao do executavel (GOG, Epic): os pontos do codigo sao procurados. O que nao for
   encontrado fica desligado, sem impedir o jogo de abrir.
 Linux e Steam Deck: opcao de inicializacao WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-As versoes ate a 0.3.12 foram jogadas em um unico PC, com Windows. A 0.3.14 so foi
+As versoes ate a 0.3.14 foram jogadas em um unico PC, com Windows. A 0.3.15 so foi
 testada em simulador, com um programa no lugar do jogo. Veja
 ArkhamSmooth.log se algo falhar.
+
+NOVO NA 0.3.15
+- Quando a fisica atrasa um quadro na chegada de uma area, o resto do trabalho dessa area fica para
+  o quadro seguinte, em vez de somar no mesmo.
+- Objetos que quebram carregam sem que o jogo leia os dados um byte por vez.
 
 NOVO NA 0.3.14
 - ExternalLimiter=1 desliga o limite do launcher e o nosso, para quem limita o fps com o RivaTuner
@@ -163,9 +168,14 @@ The DLL looks at the PC and adapts:
 - Another version of the exe (GOG, Epic): the places in the code are searched for. What is not
   found stays off, and the game still opens.
 Linux and Steam Deck: launch option WINEDLLOVERRIDES="dinput8,d3d9=n,b" %command%
-Versions up to 0.3.12 were played on a single PC, with Windows. 0.3.14 was only tested in
+Versions up to 0.3.14 were played on a single PC, with Windows. 0.3.15 was only tested in
 a simulator, with a small program in place of the game. See
 ArkhamSmooth.log if something fails.
+
+NEW IN 0.3.15
+- When physics makes a frame late as an area comes in, the rest of the work for that area goes to
+  the next frame instead of adding to the same one.
+- Breakable objects load without the game reading their data one byte at a time.
 
 NEW IN 0.3.14
 - ExternalLimiter=1 turns off the launcher's fps limit and ours, for those who limit the fps with

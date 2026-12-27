@@ -68,7 +68,7 @@ void FindPhysicsThreads() {
         CloseHandle(h);
         const char* n = strrchr(path, '\\');
         if (!n++ || (_strnicmp(n, "APEX", 4) && _strnicmp(n, "PhysX", 5) && _stricmp(n, "RRB.dll") && _strnicmp(n, "MSVCR80", 7))) continue;
-        char name[20] = "*";             // leaves them out of the samples of a stutter
+        char name[20] = "*";             // marks them
         lstrcpynA(name + 1, n, sizeof(name) - 1);
         AddThread(e.th32ThreadID, name);
     }
@@ -171,7 +171,7 @@ DWORD WINAPI SamplerThread(void*) {
         if (f != frame) { frame = f; taken = 0; }
         double ms = (now - start) * 1000.0 / g_freq;
         if (ms < 7 || ms > 400 || taken >= kPerFrame) continue;
-        for (int i = 0; i < g_count; i++) if (*g_threads[i].name != '*') Take(i, f, (float)ms);
+        for (int i = 0; i < g_count; i++) if (g_moments || *g_threads[i].name != '*') Take(i, f, (float)ms);
         taken++;
     }
 }
@@ -265,6 +265,8 @@ void Print(const Sample& s) {
     char line[1000];
     int most = s.frame == kStuckFrame ? 40 : 24, room = 900;
     const Module* m = Find(s.eip);
+    // PhysX: only what works. A thread that waits is inside of Windows.
+    if (*g_threads[s.thread].name == '*' && m && (!_stricmp(m->name, "ntdll") || !_stricmp(m->name, "win32u"))) return;
     int n = snprintf(line, sizeof(line), "   %5.1fms %-11s %s+%lx", s.ms, g_threads[s.thread].name, m ? m->name : "?", m ? s.eip - m->base : s.eip);
     int shown = 0;
     for (int i = 0; i < s.words && shown < most && n < room; i++) {
